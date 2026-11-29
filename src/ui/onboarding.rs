@@ -1,6 +1,7 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use ratatui::layout::Rect;
 
-pub(crate) const ONBOARDING_TITLE: &str = "  herdr";
+pub(crate) const ONBOARDING_TITLE: &str = "  ◆ loom";
 pub(crate) const ONBOARDING_SUBTITLE: &str = "  terminal workspace manager for coding agents";
 pub(crate) const ONBOARDING_DESCRIPTION: [&str; 3] = [
     "  this is a mouse-first terminal.",

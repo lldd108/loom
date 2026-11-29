@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::*;
 
 #[path = "../shell/overlays.rs"]
@@ -9,7 +10,9 @@ mod tabs;
 
 pub(super) use super::agent_sidebar::{ordered_agent_pane_ids, render_agent_panel};
 pub(super) use super::aggregate_navigation::navigator_rows as client_navigator_rows;
-pub(super) use overlays::{render_client_overlay, render_context_menu, render_global_menu};
+pub(super) use overlays::{
+    render_client_overlay, render_context_menu, render_global_menu, OverlayRender,
+};
 pub(super) use sidebar::{render_collapsed_sidebar, render_sidebar, workspace_entries};
 pub(super) use tabs::{render_tab_bar, tab_bar_status_width};
 
@@ -23,7 +26,11 @@ pub(in crate::client::shell) fn render_sidebar_background(
     for y in area.y..area.bottom() {
         if let Some(cell) = buffer.cell_mut((separator_x, y)) {
             cell.set_symbol("│");
-            cell.set_style(Style::default().fg(palette.surface_dim));
+            cell.set_style(
+                Style::default()
+                    .fg(palette.surface_dim)
+                    .bg(palette.sidebar_bg),
+            );
         }
     }
 }
@@ -327,6 +334,7 @@ pub(super) fn render_shell(
         hits.workspace_scrollbar = Rect::default();
         hits.agent_scrollbar = Rect::default();
         hits.agent_sort_toggle = Rect::default();
+        hits.agent_tasks_button = Rect::default();
         hits.new_workspace = Rect::default();
         hits.machines.clear();
         hits.workspaces.clear();

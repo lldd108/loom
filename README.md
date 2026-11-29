@@ -1,85 +1,86 @@
-# herdr
+# Loom
 
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-<p align="center">
-  <img src="assets/logo.png" alt="herdr" width="100" />
-</p>
+**Loom** is a terminal workspace manager built for running and coordinating multiple AI coding agents (Claude Code, Codex, Antigravity, Pi, and more) in parallel.
 
-<p align="center">
-  <a href="https://herdr.dev">herdr.dev</a> · <a href="#install">install</a> · <a href="https://herdr.dev/docs/quick-start/">quick start</a> · <a href="https://herdr.dev/docs/">docs</a>
-</p>
+Loom is a derivative work based on [herdrdev/herdr](https://github.com/herdrdev/herdr) (Apache-2.0), extending it with a multi-agent mailbox, live task visibility, an embedded native macOS Markdown reader, and unified background service management.
 
-<p align="center">
-  English · <a href="README.zh-CN.md">简体中文</a>
-</p>
+## Highlights
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-666666?labelColor=333333" alt="Apache 2.0 license" /></a>
-  <a href="https://github.com/herdrdev/herdr/releases"><img src="https://img.shields.io/github/downloads/herdrdev/herdr/total?labelColor=333333&color=666666" alt="total GitHub release downloads" /></a>
-  <a href="https://github.com/herdrdev/herdr/stargazers"><img src="https://img.shields.io/github/stars/herdrdev/herdr?labelColor=333333&color=666666&logo=github" alt="GitHub stars" /></a>
-  <a href="https://github.com/herdrdev/herdr/releases/latest"><img src="https://img.shields.io/github/v/release/herdrdev/herdr?label=release&labelColor=333333&color=666666" alt="latest stable release" /></a>
-  <a href="https://formulae.brew.sh/formula/herdr"><img src="https://img.shields.io/homebrew/v/herdr?label=homebrew&labelColor=333333&color=666666" alt="Homebrew version" /></a>
-  <a href="https://x.com/herdrdev"><img src="https://img.shields.io/badge/follow-%40herdrdev-000000?logo=x&logoColor=white" alt="follow @herdrdev on X" /></a>
-</p>
+- **Multi-Agent Control Center (`loom msg` & `Ctrl+B t`)**
+  - Server-owned point-to-point mailbox (`loom msg send / reply / inbox / read / status / history`) with idle-safe auto-wake for hub-and-spoke Leader/Worker handoffs.
+  - Compact single-line task summaries directly beneath active agents in the sidebar (`●N ↳ Task Title`).
+  - Interactive **Task Overview** overlay (`Ctrl+B t` or click **任务** in the Agent sidebar) to inspect active work across workspaces and jump straight to any agent tab.
+  - Bundled multi-agent handoff skill at [skills/loom/SKILL.md](skills/loom/SKILL.md).
+- **Embedded Native macOS Markdown Reader (`Ctrl+B m` / `Ctrl+Click .md` / `loom preview`)**
+  - Statically compiled into the single `loom` binary (AppKit + WKWebView, zero Chrome/Electron, no extra Dock icon).
+  - Obsidian-inspired warm cream paper theme (`#F7F3EB`) with one-click toggle to Obsidian Dark (`Cmd+Shift+D`), serif/sans switch, YAML frontmatter properties, Obsidian Callouts, `[[wikilinks]]`, syntax-highlighted code blocks with copy, collapsible file list (`Cmd+\`), live scroll-spy Outline TOC (`Cmd+Shift+O`), and automatic live reload on file save.
+  - Strict local-file sandboxing (images and links constrained to authorized workspace roots, CSP enabled) and automatic TUI preview fallback over SSH or non-macOS hosts.
+- **Persistent Sessions & Unified Service CLI (`loom start/stop/restart/logs`)**
+  - Detach (`Ctrl+B q`) or close your terminal window while background agents stay alive.
+  - Manage macOS `launchd` background services directly with `loom start`, `loom stop`, `loom restart`, `loom status`, and `loom logs`.
+- **Optional Local Web Companion (`web-mobile/`)**
+  - Zero-dependency Node.js web UI for viewing terminals and agent status in a browser or mobile PWA.
+  - Loopback-only (`127.0.0.1:7681`) by default; requires an explicit `LOOM_TOKEN` when binding to a network interface.
 
----
+## Build & Install from Source
 
-https://github.com/user-attachments/assets/043ec09f-4bdd-41d5-aee0-8fda6b83e267
+### Prerequisites
 
-**the runtime your coding agents live on.**
+- **macOS** (Apple Silicon or Intel, with Xcode Command Line Tools for `clang` / AppKit / WebKit) or **Linux**
+- **Rust** toolchain (`cargo`, `rustc`)
+- **Zig 0.16.0** (required by vendored `libghostty-vt`)
+- **Node.js 20+** (only needed if you use the optional `web-mobile/` companion)
 
-- **detach without stopping work** — herdr keeps terminals running in a background server when you close the client or lose your SSH connection. after a server or machine restart, herdr restores the saved layout and can resume supported agent sessions; the original processes do not survive. [session state →](https://herdr.dev/docs/session-state/)
-- **several machines, one window** — keep local work and saved ssh machines together, with a combined agent list and independent reconnects. [remote machines →](https://herdr.dev/docs/connecting-machines/)
-- **never hunt for the stuck one** — every pane is marked working, blocked, or idle. when an agent stops and needs an answer, herdr says so.
-- **agent-native** — agents drive herdr through the cli and socket api: they can spawn panes, prompt each other, and wait until another agent is genuinely blocked. [agent skill →](https://herdr.dev/docs/agent-skill/)
-- **runs what you already run** — claude code, codex, cursor, opencode, grok and the rest. herdr doesn't wrap or replace them; it owns their terminals. building an agent? [add herdr support →](https://herdr.dev/docs/add-herdr-support/)
-- **keyboard and mouse, both first-class** — tmux-style prefix keys *and* click, drag, split. pick per moment, not per tool.
-- **plugins** — extend panes and workflows. [browse the marketplace →](https://herdr.dev/plugins/)
-- **one rust binary, no electron** — runs in whatever terminal you already use.
-
----
-
-## install
+### Build
 
 ```bash
-curl -fsSL https://herdr.dev/install.sh | sh
+git clone https://github.com/lldd108/loom.git
+cd loom
+cargo build --release --bin loom
 ```
 
-or `brew install herdr` · `mise use -g herdr` · windows: `powershell -ExecutionPolicy Bypass -c "irm https://herdr.dev/install.ps1 | iex"` · [endpoint-protected Windows](https://herdr.dev/docs/windows-beta/) · [binaries](https://github.com/herdrdev/herdr/releases)
-
-then start it where the work lives:
+Symlink the compiled binary into your `PATH`:
 
 ```bash
-herdr
+mkdir -p ~/.local/bin
+ln -sf "$PWD/target/release/loom" ~/.local/bin/loom
 ```
 
-run your agents, split panes, walk away. `ctrl+b q` detaches, `herdr` reattaches. [quick start →](https://herdr.dev/docs/quick-start/)
-
-## docs
-
-everything lives at [herdr.dev/docs](https://herdr.dev/docs/): [quick start](https://herdr.dev/docs/quick-start/) · [concepts](https://herdr.dev/docs/concepts/) · [supported agents](https://herdr.dev/docs/agents/) · [keyboard](https://herdr.dev/docs/keyboard/) · [configuration](https://herdr.dev/docs/configuration/) · [session state](https://herdr.dev/docs/session-state/) · [connecting machines](https://herdr.dev/docs/connecting-machines/) · [remote](https://herdr.dev/docs/persistence-remote/) · [integrations](https://herdr.dev/docs/integrations/) · [add herdr support to your agent](https://herdr.dev/docs/add-herdr-support/) · [plugins](https://herdr.dev/docs/plugins/) · [socket api](https://herdr.dev/docs/socket-api/)
-
-## thanks
-
-every past sponsor and backer is listed in [SPONSORS.md](./SPONSORS.md) — thank you 🐑
-
-enterprise / partnership: hey@herdr.dev
-
-## agent instructions
-
-if you are an ai agent helping with this repository, read [`AGENTS.md`](./AGENTS.md) before making changes and read [`CONTRIBUTING.md`](./CONTRIBUTING.md) before opening issues or PRs.
-
-## development
+Then launch Loom inside your terminal (Ghostty, iTerm2, Kitty, Alacritty, etc.):
 
 ```bash
-git clone https://github.com/herdrdev/herdr
-cd herdr
-cargo build --release
-
-just test        # unit tests
-just check       # formatting, tests, and maintenance checks
+loom
 ```
 
-## license
+## Quick Reference
 
-Herdr is licensed under the [Apache License 2.0](LICENSE).
+| Action | Shortcut / Command |
+| --- | --- |
+| Attach / start Loom TUI | `loom` |
+| Detach (keep agents running) | `Ctrl+B q` |
+| Task Overview overlay | `Ctrl+B t` |
+| Browse & preview project `.md` files | `Ctrl+B m` (`Ctrl+t` for inline TUI fallback) |
+| Preview `.md` path in terminal | `Ctrl+Click` on any `.md` path |
+| Preview `.md` from any shell | `loom preview README.md` |
+| Multi-agent status overview | `loom msg status --all` |
+| Send task brief to an agent | `loom msg send worker --file task.md --kind task` |
+| Manage macOS background services | `loom service install` / `loom start` / `loom stop` / `loom restart` |
+
+## Optional Web Companion (`web-mobile`)
+
+By default, `web-mobile/server.mjs` listens only on `127.0.0.1:7681`.
+To expose it over Tailscale or a private network, provide a strong token:
+
+```bash
+LOOM_HOST=0.0.0.0 LOOM_TOKEN="$(openssl rand -hex 24)" node web-mobile/server.mjs
+```
+
+You can also store the token in `~/.config/loom/web-token` (`chmod 600`).
+
+## Attribution & License
+
+Loom is licensed under the **Apache License 2.0** — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+Built on top of [herdrdev/herdr](https://github.com/herdrdev/herdr) (Apache-2.0) and vendored `libghostty-vt` / `portable-pty`.

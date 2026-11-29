@@ -2354,6 +2354,199 @@
           ],
           "type": "object"
         },
+        "MessageHistoryParams": {
+          "properties": {
+            "all_workspaces": {
+              "default": false,
+              "type": "boolean"
+            },
+            "caller_pane_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "caller_workspace_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "limit": {
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "reply_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "with_agent": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspace": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "MessageInboxParams": {
+          "properties": {
+            "caller_pane_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "caller_workspace_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "include_read": {
+              "default": false,
+              "type": "boolean"
+            },
+            "mark_read": {
+              "default": true,
+              "type": "boolean"
+            },
+            "target": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "MessageKind": {
+          "enum": [
+            "task",
+            "report",
+            "question",
+            "reply",
+            "info"
+          ],
+          "type": "string"
+        },
+        "MessageReadParams": {
+          "properties": {
+            "caller_pane_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "caller_workspace_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mark_read": {
+              "default": true,
+              "type": "boolean"
+            },
+            "message_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message_id"
+          ],
+          "type": "object"
+        },
+        "MessageReplyParams": {
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "caller_pane_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "caller_workspace_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "message_id": {
+              "type": "string"
+            },
+            "wake": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "message_id",
+            "body"
+          ],
+          "type": "object"
+        },
+        "MessageSendParams": {
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "caller_pane_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "caller_workspace_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "$ref": "#/schemas/request/$defs/MessageKind",
+              "default": "info"
+            },
+            "reply_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "target": {
+              "type": "string"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "wake": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "target",
+            "body"
+          ],
+          "type": "object"
+        },
         "NotificationShowParams": {
           "properties": {
             "body": {
@@ -5436,6 +5629,86 @@
         {
           "properties": {
             "method": {
+              "const": "message.send",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/MessageSendParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "message.reply",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/MessageReplyParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "message.inbox",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/MessageInboxParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "message.read",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/MessageReadParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "message.history",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/MessageHistoryParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
               "const": "pane.split",
               "type": "string"
             },
@@ -6736,6 +7009,105 @@
           ],
           "type": "object"
         },
+        "AgentMessage": {
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "created_at_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "delivered_at_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "from_label": {
+              "type": "string"
+            },
+            "from_pane_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "from_workspace_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "$ref": "#/schemas/success_response/$defs/MessageKind"
+            },
+            "read_at_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "reply_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "seq": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "state": {
+              "$ref": "#/schemas/success_response/$defs/MessageState"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "to_label": {
+              "type": "string"
+            },
+            "to_pane_id": {
+              "type": "string"
+            },
+            "to_terminal_id": {
+              "type": "string"
+            },
+            "to_workspace_id": {
+              "type": "string"
+            },
+            "wake": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "seq",
+            "created_at_ms",
+            "from_label",
+            "to_terminal_id",
+            "to_pane_id",
+            "to_workspace_id",
+            "to_label",
+            "kind",
+            "body",
+            "wake",
+            "state"
+          ],
+          "type": "object"
+        },
         "AgentSessionInfo": {
           "properties": {
             "agent": {
@@ -7773,6 +8145,24 @@
               "type": "object"
             }
           ]
+        },
+        "MessageKind": {
+          "enum": [
+            "task",
+            "report",
+            "question",
+            "reply",
+            "info"
+          ],
+          "type": "string"
+        },
+        "MessageState": {
+          "enum": [
+            "queued",
+            "delivered",
+            "read"
+          ],
+          "type": "string"
         },
         "NotificationShowReason": {
           "enum": [
@@ -9508,6 +9898,60 @@
               "required": [
                 "type",
                 "agents"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "messages": {
+                  "items": {
+                    "$ref": "#/schemas/success_response/$defs/AgentMessage"
+                  },
+                  "type": "array"
+                },
+                "type": {
+                  "const": "message_sent",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "messages"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "message": {
+                  "$ref": "#/schemas/success_response/$defs/AgentMessage"
+                },
+                "type": {
+                  "const": "message_info",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "message"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "messages": {
+                  "items": {
+                    "$ref": "#/schemas/success_response/$defs/AgentMessage"
+                  },
+                  "type": "array"
+                },
+                "type": {
+                  "const": "message_list",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "messages"
               ],
               "type": "object"
             },

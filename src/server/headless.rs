@@ -14,6 +14,7 @@
 //! - Handles stale socket cleanup, explicit server stop, minimum terminal size,
 //!   and pane spawn failure during restore
 
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -513,6 +514,9 @@ impl HeadlessServer {
                 needs_full_render = true;
                 needs_graphics_render = false;
                 crate::render_prof::event("full_render_cause.scheduled_tasks");
+            }
+            if self.app.flush_due_agent_mail(now) {
+                needs_render = true;
             }
 
             self.poll_pending_alt_screen_reads(now);

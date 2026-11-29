@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::*;
 
 #[test]
@@ -1681,4 +1682,208 @@ fn semantic_notifications_use_client_policy_and_stable_navigation_targets() {
     assert!(repaint);
     assert!(state.visible_notification.is_none());
     assert_eq!(state.pending_notifications.len(), 1);
+}
+
+fn test_agent(
+    pane_id: &str,
+    workspace_id: &str,
+    tab_id: &str,
+    status: AgentStatus,
+) -> ClientShellAgent {
+    ClientShellAgent {
+        pane_id: pane_id.into(),
+        workspace_id: workspace_id.into(),
+        tab_id: tab_id.into(),
+        name: None,
+        display_agent: Some("claude".into()),
+        agent: Some("claude".into()),
+        title: None,
+        terminal_title: None,
+        terminal_title_stripped: None,
+        agent_status: status,
+        state_change_seq: 1,
+        state_labels: Vec::new(),
+        tokens: Vec::new(),
+        focused: false,
+    }
+}
+
+fn render_row_text(frame: &crate::protocol::FrameData, row: u16, width: u16) -> String {
+    let start = usize::from(row) * usize::from(frame.width);
+    frame.cells[start..start + usize::from(width)]
+        .iter()
+        .map(|cell| cell.symbol.as_str())
+        .collect()
+}
+
+#[test]
+fn workspace_rows_render_agent_count_pills_by_status() {
+    let config = ClientShellConfig::from_config(&Config::default());
+    let mut state = ClientShellState::new(config);
+    let mut projected = snapshot();
+    projected.workspaces[0].label = "loom".into();
+    projected.workspaces[0].agent_status = AgentStatus::Blocked;
+
+    let mut ws2 = projected.workspaces[0].clone();
+    ws2.workspace_id = "ws_2".into();
+    ws2.number = 2;
+    ws2.label = "partial-busy".into();
+    ws2.custom_label = true;
+    ws2.branch = Some("main".into());
+    ws2.git_ahead_behind = None;
+    ws2.worktree = None;
+    ws2.agent_status = AgentStatus::Working;
+    ws2.tokens.clear();
+    ws2.focused = false;
+    projected.workspaces.push(ws2);
+
+    let mut ws3 = projected.workspaces[0].clone();
+    ws3.workspace_id = "ws_3".into();
+    ws3.number = 3;
+    ws3.label = "all-busy".into();
+    ws3.custom_label = true;
+    ws3.branch = Some("main".into());
+    ws3.git_ahead_behind = None;
+    ws3.worktree = None;
+    ws3.agent_status = AgentStatus::Working;
+    ws3.tokens.clear();
+    ws3.focused = false;
+    projected.workspaces.push(ws3);
+
+    let mut ws4 = projected.workspaces[0].clone();
+    ws4.workspace_id = "ws_4".into();
+    ws4.number = 4;
+    ws4.label = "empty-shell".into();
+    ws4.custom_label = true;
+    ws4.branch = None;
+    ws4.git_ahead_behind = None;
+    ws4.worktree = None;
+    ws4.agent_status = AgentStatus::Unknown;
+    ws4.tokens.clear();
+    ws4.focused = false;
+    projected.workspaces.push(ws4);
+
+    projected.agents = vec![
+        test_agent("p1", "ws_1", "tab_1", AgentStatus::Blocked),
+        test_agent("p2", "ws_1", "tab_1", AgentStatus::Working),
+        test_agent("p3", "ws_1", "tab_1", AgentStatus::Working),
+        test_agent("p4", "ws_1", "tab_1", AgentStatus::Idle),
+        test_agent("p5", "ws_2", "tab_2", AgentStatus::Working),
+        test_agent("p6", "ws_2", "tab_2", AgentStatus::Working),
+        test_agent("p7", "ws_2", "tab_2", AgentStatus::Idle),
+        test_agent("p8", "ws_3", "tab_1", AgentStatus::Working),
+        test_agent("p9", "ws_3", "tab_1", AgentStatus::Working),
+    ];
+    state.set_snapshot(Box::new(projected));
+    state.set_pane_surface(surface());
+
+    let frame = state.compose(100, 44).expect("sidebar frame");
+    let sidebar_w = state.config.sidebar_width;
+    let row_for = |ws_id: &str| {
+        let hit = state
+            .hits
+            .workspaces
+            .iter()
+            .find(|hit| hit.workspace_id == ws_id)
+            .expect("workspace hit");
+        render_row_text(&frame, hit.rect.y, sidebar_w)
+    };
+
+    assert!(
+        row_for("ws_1").contains(" !1/4 "),
+        "ws_1 row: {:?}",
+        row_for("ws_1")
+    );
+    assert!(
+        row_for("ws_2").contains(" 2/3 "),
+        "ws_2 row: {:?}",
+        row_for("ws_2")
+    );
+    assert!(
+        row_for("ws_3").contains(" 2 "),
+        "ws_3 row: {:?}",
+        row_for("ws_3")
+    );
+    assert!(
+        !row_for("ws_3").contains("2/2"),
+        "ws_3 row: {:?}",
+        row_for("ws_3")
+    );
+    let empty_row = row_for("ws_4");
+    assert!(empty_row.contains("empty-shell"), "ws_4 row: {empty_row:?}");
+    assert!(
+        !empty_row.contains('0') && !empty_row.contains('/'),
+        "ws_4 row: {empty_row:?}"
+    );
+}
+
+#[test]
+fn collapsed_worktree_parent_aggregates_agent_counts_and_keeps_toggle() {
+    let config = ClientShellConfig::from_config(&Config::default());
+    let mut state = ClientShellState::new(config);
+    let mut projected = snapshot();
+    projected.workspaces[0].label = "repo".into();
+    projected.workspaces[0].agent_status = AgentStatus::Working;
+    projected.workspaces[0].worktree = Some(ClientShellWorktree {
+        key: "repo".into(),
+        label: "repo".into(),
+        is_linked_worktree: false,
+    });
+    let mut child = projected.workspaces[0].clone();
+    child.workspace_id = "ws_2".into();
+    child.number = 2;
+    child.label = "feat/oauth".into();
+    child.custom_label = true;
+    child.branch = Some("feat/oauth".into());
+    child.agent_status = AgentStatus::Blocked;
+    child.focused = false;
+    child.worktree = Some(ClientShellWorktree {
+        key: "repo".into(),
+        label: "repo".into(),
+        is_linked_worktree: true,
+    });
+    projected.workspaces.push(child);
+    projected.agents = vec![
+        test_agent("p1", "ws_1", "tab_1", AgentStatus::Working),
+        test_agent("p2", "ws_1", "tab_1", AgentStatus::Working),
+        test_agent("p3", "ws_2", "tab_2", AgentStatus::Blocked),
+    ];
+    state.set_snapshot(Box::new(projected));
+    state.set_pane_surface(surface());
+
+    let expanded = state.compose(100, 32).expect("expanded worktree frame");
+    let sidebar_w = state.config.sidebar_width;
+    let parent_hit = state
+        .hits
+        .workspaces
+        .iter()
+        .find(|hit| hit.workspace_id == "ws_1")
+        .expect("parent hit");
+    let expanded_parent_row = render_row_text(&expanded, parent_hit.rect.y, sidebar_w);
+    assert!(
+        expanded_parent_row.contains(" 2  ▾") || expanded_parent_row.contains(" 2 ▾"),
+        "expanded parent row should show pill before toggle: {expanded_parent_row:?}"
+    );
+    let child_hit = state
+        .hits
+        .workspaces
+        .iter()
+        .find(|hit| hit.workspace_id == "ws_2")
+        .expect("child hit");
+    let child_row = render_row_text(&expanded, child_hit.rect.y, sidebar_w);
+    assert!(child_row.contains(" !1 "), "child row: {child_row:?}");
+
+    state.collapsed_groups.insert("repo".into());
+    let collapsed = state.compose(100, 32).expect("collapsed worktree frame");
+    let parent_hit = state
+        .hits
+        .workspaces
+        .iter()
+        .find(|hit| hit.workspace_id == "ws_1")
+        .expect("collapsed parent hit");
+    let collapsed_parent_row = render_row_text(&collapsed, parent_hit.rect.y, sidebar_w);
+    assert!(
+        collapsed_parent_row.contains(" !1/3 ") && collapsed_parent_row.contains('▸'),
+        "collapsed parent row should aggregate child counts and preserve toggle: {collapsed_parent_row:?}"
+    );
 }

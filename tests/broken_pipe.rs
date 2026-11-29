@@ -1,5 +1,6 @@
 #![cfg(unix)]
 
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::os::fd::{FromRawFd, OwnedFd};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, Output, Stdio};
@@ -16,7 +17,7 @@ fn closed_pipe_writer() -> Stdio {
 }
 
 fn run_with_closed_stdout(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_herdr"))
+    Command::new(env!("CARGO_BIN_EXE_loom"))
         .args(args)
         .stdout(closed_pipe_writer())
         .stderr(Stdio::piped())

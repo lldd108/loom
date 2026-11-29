@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::*;
 
 pub(super) const MIN_TAB_WIDTH: u16 = 8;
@@ -100,6 +101,7 @@ pub(super) struct ShellHitMap {
     pub(super) agent_scroll_metrics: Option<crate::pane::ScrollMetrics>,
     pub(super) agent_max_scroll: usize,
     pub(super) agent_sort_toggle: Rect,
+    pub(super) agent_tasks_button: Rect,
     pub(super) sidebar_divider: Rect,
     pub(super) sidebar_section_divider: Rect,
     pub(super) sidebar_toggle: Rect,
@@ -138,6 +140,12 @@ pub(super) struct ShellHitMap {
     pub(super) release_notes_scrollbar: Rect,
     pub(super) release_notes_scroll_metrics: Option<crate::pane::ScrollMetrics>,
     pub(super) release_notes_max_scroll: usize,
+    pub(super) loom_popup: Rect,
+    pub(super) loom_close: Rect,
+    pub(super) loom_rows: Vec<(Rect, usize)>,
+    pub(super) loom_scrollbar: Rect,
+    pub(super) loom_scroll_metrics: Option<crate::pane::ScrollMetrics>,
+    pub(super) loom_max_scroll: usize,
 }
 
 #[derive(Clone)]
@@ -291,6 +299,9 @@ pub(super) enum ClientShellOverlayKind {
     ContextMenu,
     GlobalMenu,
     Settings,
+    Tasks,
+    MarkdownPicker,
+    MarkdownPreview,
 }
 
 #[derive(Debug)]
@@ -595,6 +606,9 @@ pub(super) enum ClientShellOverlay {
     ContextMenu(ClientContextMenuOverlay),
     GlobalMenu(ClientGlobalMenuOverlay),
     Settings(ClientSettingsOverlay),
+    Tasks(super::loom_overlays::ClientTasksOverlay),
+    MarkdownPicker(super::loom_overlays::ClientMarkdownPickerOverlay),
+    MarkdownPreview(super::loom_overlays::ClientMarkdownPreviewOverlay),
 }
 
 impl ClientShellOverlay {
@@ -613,6 +627,9 @@ impl ClientShellOverlay {
             Self::ContextMenu(_) => ClientShellOverlayKind::ContextMenu,
             Self::GlobalMenu(_) => ClientShellOverlayKind::GlobalMenu,
             Self::Settings(_) => ClientShellOverlayKind::Settings,
+            Self::Tasks(_) => ClientShellOverlayKind::Tasks,
+            Self::MarkdownPicker(_) => ClientShellOverlayKind::MarkdownPicker,
+            Self::MarkdownPreview(_) => ClientShellOverlayKind::MarkdownPreview,
         }
     }
 }
@@ -675,6 +692,7 @@ pub(super) enum PendingEndpointKind {
         generation: u64,
         session_generation: u64,
     },
+    TasksOverlayFetch,
 }
 
 pub(super) struct PendingEndpointRequest {

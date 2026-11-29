@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::collections::HashMap;
 
 use ratatui::{
@@ -15,6 +16,14 @@ pub(super) struct AgentRow {
     pub(super) status: crate::api::schema::AgentStatus,
     pub(super) focused: bool,
     pub(super) rows: Vec<Vec<crate::ui::ResolvedToken>>,
+    pub(super) task_summary: Option<String>,
+    pub(super) unread_count: usize,
+}
+
+impl AgentRow {
+    pub(super) fn line_count(&self) -> usize {
+        self.rows.len().max(1) + usize::from(self.task_summary.is_some() || self.unread_count > 0)
+    }
 }
 
 pub(super) fn ordered_agent_pane_ids(
@@ -57,9 +66,11 @@ pub(super) fn render_agent_panel(
     agent_scroll: &mut usize,
     hits: &mut ShellHitMap,
 ) {
+    let rows = agent_rows(snapshot, config, None);
     if !render_agent_panel_header(
         buffer,
         area,
+        rows.len(),
         snapshot.agent_view_label.as_deref(),
         config,
         hits,
@@ -67,19 +78,20 @@ pub(super) fn render_agent_panel(
         return;
     }
 
-    let rows = agent_rows(snapshot, config, None);
+    let empty_message = if snapshot.agent_view_label.is_some() {
+        Some("  暂无匹配的 Agent")
+    } else {
+        Some("  暂无运行中的 Agent")
+    };
     render_agent_list(
         buffer,
         area,
         &rows,
-        snapshot
-            .agent_view_label
-            .as_ref()
-            .map(|_| " no matching agents"),
+        empty_message,
         config,
         agent_scroll,
         hits,
-        |row| row.rows.len(),
+        |row| row.line_count(),
         |buffer, rect, row, hits| {
             hits.agents.push((rect, row.pane_id.clone()));
             render_agent_row(buffer, rect, row, config);
@@ -90,6 +102,7 @@ pub(super) fn render_agent_panel(
 pub(super) fn render_agent_panel_header(
     buffer: &mut Buffer,
     area: Rect,
+    agent_count: usize,
     agent_view_label: Option<&str>,
     config: &ClientShellConfig,
     hits: &mut ShellHitMap,
@@ -97,35 +110,48 @@ pub(super) fn render_agent_panel_header(
     if area.height == 0 {
         return false;
     }
-    put_text(
-        buffer,
-        area.x,
-        area.y,
-        area.width,
-        &"─".repeat(area.width as usize),
-        Style::default().fg(config.palette.surface_dim),
-    );
+    super::sidebar::render_inset_divider(buffer, area.x, area.y, area.width, &config.palette);
     if area.height < 2 {
         return false;
     }
-    put_text(
+    let header_y = area.y + 1;
+    let title_x = area.x.saturating_add(1);
+    let title = "Agent";
+    super::render::put_text(
         buffer,
-        area.x,
-        area.y + 1,
-        area.width,
-        " agents",
+        title_x,
+        header_y,
+        area.width.saturating_sub(2),
+        title,
         Style::default()
-            .fg(config.palette.overlay0)
+            .fg(config.palette.overlay1)
+            .bg(config.palette.sidebar_bg)
             .add_modifier(Modifier::BOLD),
     );
+    let count_text = format!(" {agent_count}");
+    let count_x = title_x.saturating_add(super::render::display_width(title));
+    if count_x < area.right().saturating_sub(1) {
+        super::render::put_text(
+            buffer,
+            count_x,
+            header_y,
+            area.right().saturating_sub(1).saturating_sub(count_x),
+            &count_text,
+            Style::default()
+                .fg(config.palette.overlay0)
+                .bg(config.palette.sidebar_bg),
+        );
+    }
+
     let sort_label = agent_view_label.unwrap_or(match config.agent_panel_sort {
-        crate::config::AgentPanelSortConfig::Spaces => "grouped",
-        crate::config::AgentPanelSortConfig::Priority => "priority",
+        crate::config::AgentPanelSortConfig::Spaces => "分组",
+        crate::config::AgentPanelSortConfig::Priority => "优先",
     });
-    let sort_width = display_width(sort_label).min(area.width as usize) as u16;
+    let sort_width = super::render::display_width(sort_label).min(area.width.saturating_sub(1));
+    let sort_right = area.right().saturating_sub(1);
     let sort_rect = Rect::new(
-        area.right().saturating_sub(sort_width),
-        area.y + 1,
+        sort_right.saturating_sub(sort_width),
+        header_y,
         sort_width,
         1,
     );
@@ -134,7 +160,7 @@ pub(super) fn render_agent_panel_header(
     } else {
         Rect::default()
     };
-    put_text(
+    super::render::put_text(
         buffer,
         sort_rect.x,
         sort_rect.y,
@@ -146,8 +172,38 @@ pub(super) fn render_agent_panel_header(
             } else {
                 config.palette.overlay0
             })
+            .bg(config.palette.sidebar_bg)
             .add_modifier(Modifier::BOLD),
     );
+
+    let tasks_label = "任务";
+    let tasks_width = super::render::display_width(tasks_label);
+    let min_tasks_x = count_x
+        .saturating_add(super::render::display_width(&count_text))
+        .saturating_add(1);
+    let tasks_right = sort_rect.x.saturating_sub(1);
+    if config.mouse_capture && tasks_right >= min_tasks_x.saturating_add(tasks_width) {
+        let tasks_rect = Rect::new(
+            tasks_right.saturating_sub(tasks_width),
+            header_y,
+            tasks_width,
+            1,
+        );
+        hits.agent_tasks_button = tasks_rect;
+        super::render::put_text(
+            buffer,
+            tasks_rect.x,
+            tasks_rect.y,
+            tasks_rect.width,
+            tasks_label,
+            Style::default()
+                .fg(config.palette.accent)
+                .bg(config.palette.sidebar_bg)
+                .add_modifier(Modifier::BOLD),
+        );
+    } else {
+        hits.agent_tasks_button = Rect::default();
+    }
     true
 }
 
@@ -172,14 +228,15 @@ pub(super) fn render_agent_list<T>(
     if body.is_empty() || rows.is_empty() {
         *agent_scroll = 0;
         if let Some(message) = empty_message.filter(|_| !body.is_empty()) {
-            put_text(
+            super::render::put_text(
                 buffer,
                 body.x,
                 body.y,
-                body.width,
+                body.width.saturating_sub(1),
                 message,
                 Style::default()
                     .fg(config.palette.overlay0)
+                    .bg(config.palette.sidebar_bg)
                     .add_modifier(Modifier::DIM),
             );
         }
@@ -310,11 +367,21 @@ pub(super) fn agent_row(
         },
         state_text,
     );
+    let task_summary = tokens
+        .get("__loom_task")
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty());
+    let unread_count = tokens
+        .get("__loom_unread")
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(0);
     Some(AgentRow {
         pane_id: agent.pane_id.clone(),
         status: agent.agent_status,
         focused: agent.focused,
         rows,
+        task_summary,
+        unread_count,
     })
 }
 
@@ -325,11 +392,18 @@ pub(super) fn render_agent_row(
     config: &ClientShellConfig,
 ) {
     let palette = &config.palette;
-    let row_style = if row.focused {
-        Style::default().bg(palette.active_row_bg)
+    let inset = rect.width >= 4;
+    let card_x = if inset {
+        rect.x.saturating_add(1)
     } else {
-        Style::default()
+        rect.x
     };
+    let card_right = if inset {
+        rect.right().saturating_sub(1)
+    } else {
+        rect.right()
+    };
+    let card_width = card_right.saturating_sub(card_x);
     let name_style = if row.focused {
         Style::default()
             .fg(palette.text)
@@ -353,44 +427,89 @@ pub(super) fn render_agent_row(
     } else {
         row.rows.clone()
     };
+    let base_rows_len = rows.len();
     for (index, tokens) in rows.iter().take(rect.height as usize).enumerate() {
-        let indent = if index == 0 { 1 } else { 3 };
-        let mut spans = vec![ratatui::text::Span::raw(" ".repeat(indent))];
-        spans.extend(crate::ui::resolved_token_spans(
-            tokens,
-            icon,
-            status_style,
-            name_style,
-            secondary,
-            secondary,
-            palette,
-            rect.width.saturating_sub(indent as u16) as usize,
-        ));
-        Paragraph::new(Line::from(spans)).style(row_style).render(
-            Rect::new(rect.x, rect.y + index as u16, rect.width, 1),
-            buffer,
-        );
-    }
-}
-
-fn put_text(buffer: &mut Buffer, x: u16, y: u16, width: u16, text: &str, style: Style) {
-    for (offset, character) in text.chars().take(width as usize).enumerate() {
-        if let Some(cell) = buffer.cell_mut((x + offset as u16, y)) {
-            cell.set_char(character).set_style(style);
+        let y = rect.y + index as u16;
+        let text_x = if index == 0 {
+            card_x.saturating_add(2)
+        } else {
+            card_x.saturating_add(4)
+        };
+        let avail = card_right.saturating_sub(text_x);
+        if avail > 0 {
+            let spans = crate::ui::resolved_token_spans(
+                tokens,
+                icon,
+                status_style,
+                name_style,
+                secondary,
+                secondary,
+                palette,
+                avail as usize,
+            );
+            Paragraph::new(Line::from(spans)).render(Rect::new(text_x, y, avail, 1), buffer);
         }
     }
-}
-
-fn display_width(text: &str) -> usize {
-    unicode_width::UnicodeWidthStr::width(text)
+    if (row.task_summary.is_some() || row.unread_count > 0) && base_rows_len < rect.height as usize
+    {
+        let y = rect.y + base_rows_len as u16;
+        let text_x = card_x.saturating_add(4);
+        let avail = card_right.saturating_sub(text_x);
+        if avail > 0 {
+            let mut spans = Vec::new();
+            let mut remaining = avail as usize;
+            if row.unread_count > 0 {
+                let badge = format!("●{} ", row.unread_count);
+                let badge_w = super::render::display_width(&badge) as usize;
+                if badge_w < remaining {
+                    spans.push(ratatui::text::Span::styled(
+                        badge,
+                        Style::default()
+                            .fg(palette.accent)
+                            .add_modifier(Modifier::BOLD),
+                    ));
+                    remaining = remaining.saturating_sub(badge_w);
+                }
+            }
+            if remaining > 0 {
+                let text = match row.task_summary.as_deref() {
+                    Some(title) => format!("↳ {title}"),
+                    None => format!("未读 {} 条消息", row.unread_count),
+                };
+                let fitted = crate::ui::truncate_end(&text, remaining);
+                spans.push(ratatui::text::Span::styled(
+                    fitted,
+                    Style::default().fg(palette.subtext0),
+                ));
+            }
+            Paragraph::new(Line::from(spans)).render(Rect::new(text_x, y, avail, 1), buffer);
+        }
+    }
+    let row_bg = if row.focused {
+        palette.active_row_bg
+    } else {
+        palette.sidebar_bg
+    };
+    if card_width > 0 {
+        for y in rect.y..rect.bottom() {
+            for x in card_x..card_right {
+                buffer[(x, y)].set_bg(row_bg);
+            }
+            if row.focused {
+                if let Some(cell) = buffer.cell_mut((card_x, y)) {
+                    cell.set_symbol("▎").set_fg(palette.accent).set_bg(row_bg);
+                }
+            }
+        }
+    }
 }
 
 fn sidebar_status_text(status: crate::api::schema::AgentStatus) -> &'static str {
     use crate::api::schema::AgentStatus;
     match status {
-        AgentStatus::Blocked => "blocked",
-        AgentStatus::Done => "done",
-        AgentStatus::Working => "working",
-        AgentStatus::Idle | AgentStatus::Unknown => "idle",
+        AgentStatus::Blocked => "待确认",
+        AgentStatus::Done => "已完成",
+        AgentStatus::Working => "运行中",
+        AgentStatus::Idle | AgentStatus::Unknown => "空闲",
     }
 }

@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::*;
 use crate::protocol::ClientPaneInputEvent;
 use crate::raw_input::RawInputEvent;
@@ -702,6 +703,16 @@ impl ClientShellState {
                     self.mode = return_mode;
                     outcome.repaint = true;
                     self.record_binding(binding, outcome);
+                    return None;
+                }
+                if key.modifiers.is_empty() && key.code == KeyCode::Char('t') {
+                    self.mode = return_mode;
+                    self.open_tasks_overlay(outcome);
+                    return None;
+                }
+                if key.modifiers.is_empty() && key.code == KeyCode::Char('m') {
+                    self.mode = return_mode;
+                    self.open_markdown_picker(outcome);
                     return None;
                 }
                 self.mode = return_mode;

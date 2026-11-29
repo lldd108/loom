@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::ffi::OsStr;
 use std::io::Write;
 use std::os::fd::RawFd;
@@ -42,6 +43,9 @@ mod input_tests;
 
 mod input;
 pub(crate) use input::PtyInputGuard;
+
+mod reader;
+pub use reader::{open_markdown_reader, run_markdown_reader_process, stop_markdown_reader};
 
 pub(crate) fn config_file_link_count(path: &Path) -> std::io::Result<u64> {
     use std::os::unix::fs::MetadataExt;

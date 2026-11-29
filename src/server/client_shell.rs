@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use ratatui::layout::Rect;
 
 use crate::app;
@@ -148,6 +149,7 @@ pub(super) fn snapshot_with_completions(
             }
         })
         .collect();
+    let mailbox_has_messages = !app.state.mailbox.is_empty();
     let agents = snapshot
         .agents
         .into_iter()
@@ -157,6 +159,16 @@ pub(super) fn snapshot_with_completions(
             let mut state_labels = agent.state_labels.into_iter().collect::<Vec<_>>();
             state_labels.sort_by(|left, right| left.0.cmp(&right.0));
             let mut tokens = agent.tokens.into_iter().collect::<Vec<_>>();
+            if mailbox_has_messages {
+                let (task_summary, unread) =
+                    app.state.mailbox.agent_task_summary(&agent.terminal_id);
+                if let Some(title) = task_summary {
+                    tokens.push(("__loom_task".to_owned(), title));
+                }
+                if unread > 0 {
+                    tokens.push(("__loom_unread".to_owned(), unread.to_string()));
+                }
+            }
             tokens.sort_by(|left, right| left.0.cmp(&right.0));
             protocol::ClientShellAgent {
                 pane_id,

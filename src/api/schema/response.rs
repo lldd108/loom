@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use serde::{Deserialize, Serialize};
 
 use super::agents::AgentInfo;
@@ -6,6 +7,7 @@ use super::events::EventEnvelope;
 use super::integrations::{
     IntegrationInstallResult, IntegrationTarget, IntegrationUninstallResult,
 };
+use super::messages::AgentMessage;
 use super::panes::{
     LayoutDescription, PaneEdgesResult, PaneFocusDirectionResult, PaneInfo, PaneLayoutSnapshot,
     PaneMoveResult, PaneNeighborResult, PaneProcessInfo, PaneReadResult, PaneResizeResult,
@@ -106,6 +108,15 @@ pub enum ResponseResult {
     },
     AgentList {
         agents: Vec<AgentInfo>,
+    },
+    MessageSent {
+        messages: Vec<AgentMessage>,
+    },
+    MessageInfo {
+        message: AgentMessage,
+    },
+    MessageList {
+        messages: Vec<AgentMessage>,
     },
     AgentView {
         active: bool,

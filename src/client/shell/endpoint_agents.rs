@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::render::put_text;
 use super::*;
 
@@ -52,25 +53,31 @@ pub(super) fn render_expanded(
     agent_scroll: &mut usize,
     hits: &mut ShellHitMap,
 ) {
+    let rows = agent_rows(endpoints, active_endpoint_id, config);
     if !super::agent_sidebar::render_agent_panel_header(
         buffer,
         area,
+        rows.len(),
         agent_view_label,
         config,
         hits,
     ) {
         return;
     }
-    let rows = agent_rows(endpoints, active_endpoint_id, config);
+    let empty_message = if agent_view_label.is_some() {
+        Some("  暂无匹配的 Agent")
+    } else {
+        Some("  暂无运行中的 Agent")
+    };
     super::agent_sidebar::render_agent_list(
         buffer,
         area,
         &rows,
-        agent_view_label.map(|_| " no matching agents"),
+        empty_message,
         config,
         agent_scroll,
         hits,
-        |row| row.agent.rows.len(),
+        |row| row.agent.line_count(),
         |buffer, rect, row, hits| {
             super::agent_sidebar::render_agent_row(buffer, rect, &row.agent, config);
             if row.stale {
@@ -106,7 +113,7 @@ impl ClientShellState {
         };
         let heights = rows
             .iter()
-            .map(|row| row.agent.rows.len().max(1).min(u16::MAX as usize) as u16)
+            .map(|row| row.agent.line_count().max(1).min(u16::MAX as usize) as u16)
             .collect::<Vec<_>>();
         let mut gaps = vec![self.config.agents.row_gap; rows.len()];
         if let Some(last) = gaps.last_mut() {

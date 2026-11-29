@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::*;
 
 mod settings_overlay;
@@ -30,6 +31,12 @@ pub(crate) struct OverlayRender {
     pub(crate) release_notes_scrollbar: Rect,
     pub(crate) release_notes_scroll_metrics: Option<crate::pane::ScrollMetrics>,
     pub(crate) release_notes_max_scroll: usize,
+    pub(crate) loom_popup: Rect,
+    pub(crate) loom_close: Rect,
+    pub(crate) loom_rows: Vec<(Rect, usize)>,
+    pub(crate) loom_scrollbar: Rect,
+    pub(crate) loom_scroll_metrics: Option<crate::pane::ScrollMetrics>,
+    pub(crate) loom_max_scroll: usize,
     pub(crate) cursor: Option<crate::protocol::CursorState>,
 }
 
@@ -79,6 +86,15 @@ pub(crate) fn render_client_overlay(
         ClientShellOverlay::WorktreeRemove(v) => {
             worktree_overlays::render_worktree_remove_overlay(b, v, p)
         }
+        ClientShellOverlay::Tasks(v) => {
+            super::super::loom_overlays::render_tasks_overlay(b, v, s, p)
+        }
+        ClientShellOverlay::MarkdownPicker(v) => {
+            super::super::loom_overlays::render_markdown_picker_overlay(b, v, p)
+        }
+        ClientShellOverlay::MarkdownPreview(v) => {
+            super::super::loom_overlays::render_markdown_preview_overlay(b, v, p)
+        }
         ClientShellOverlay::ContextMenu(_) | ClientShellOverlay::GlobalMenu(_) => None,
     }
 }
@@ -102,18 +118,16 @@ pub(crate) fn render_global_menu(
         })
         .max()
         .unwrap_or(8)
-        .saturating_add(4)
+        .saturating_add(7)
+        .max(16)
         .min(screen.width.max(1));
     let height = (items.len() as u16)
         .saturating_add(2)
         .min(screen.height.max(1));
-    let x = launcher
-        .right()
-        .saturating_sub(width)
-        .min(screen.right().saturating_sub(width));
+    let x = launcher.x.min(screen.right().saturating_sub(width));
     let y = launcher.y.saturating_sub(height).max(screen.y);
     let rect = Rect::new(x, y, width, height);
-    let inner = panel(buffer, rect, palette.accent, palette.panel_bg)?;
+    let inner = panel(buffer, rect, palette.surface1, palette.panel_bg)?;
     let mut rows = Vec::new();
     for (index, (label, action)) in items.iter().enumerate() {
         let row_y = inner.y.saturating_add(index as u16);
@@ -124,35 +138,30 @@ pub(crate) fn render_global_menu(
         let highlighted = index == menu.highlighted;
         let style = if highlighted {
             Style::default()
-                .fg(palette.accent_foreground())
-                .bg(palette.accent)
+                .fg(palette.text)
+                .bg(palette.active_row_bg)
                 .add_modifier(Modifier::BOLD)
         } else {
-            Style::default().fg(palette.text).bg(palette.panel_bg)
+            Style::default().fg(palette.subtext0).bg(palette.panel_bg)
         };
         buffer.set_style(row, style);
         let has_badge = super::super::global_menu::global_menu_item_has_badge(snapshot, *action);
-        if has_badge {
-            let badge_style = if highlighted {
-                style
-            } else {
-                Style::default()
-                    .fg(palette.accent)
-                    .bg(palette.panel_bg)
-                    .add_modifier(Modifier::BOLD)
-            };
-            put_text(buffer, row.x, row.y, row.width.min(2), " ●", badge_style);
-            put_text(
-                buffer,
-                row.x.saturating_add(2),
-                row.y,
-                row.width.saturating_sub(2),
-                &format!(" {label}"),
-                style,
-            );
-        } else {
-            put_text(buffer, row.x, row.y, row.width, &format!(" {label}"), style);
+        if highlighted {
+            let marker_style = Style::default()
+                .fg(palette.accent)
+                .bg(palette.active_row_bg)
+                .add_modifier(Modifier::BOLD);
+            put_text(buffer, row.x, row.y, row.width.min(3), " ▸ ", marker_style);
+        } else if has_badge {
+            let badge_style = Style::default()
+                .fg(palette.accent)
+                .bg(palette.panel_bg)
+                .add_modifier(Modifier::BOLD);
+            put_text(buffer, row.x, row.y, row.width.min(3), " ● ", badge_style);
         }
+        let text_x = row.x.saturating_add(3);
+        let text_w = row.right().saturating_sub(text_x);
+        put_text(buffer, text_x, row.y, text_w, label, style);
         rows.push((row, index));
     }
     Some(OverlayRender {
@@ -175,8 +184,8 @@ pub(crate) fn render_context_menu(
         .max()
         .unwrap_or(0);
     let width = max_item_width
-        .saturating_add(4)
-        .max(14)
+        .saturating_add(7)
+        .max(16)
         .min(screen.width.max(1));
     let height = (items.len() as u16)
         .saturating_add(2)
@@ -190,7 +199,7 @@ pub(crate) fn render_context_menu(
             .saturating_add(screen.height.saturating_sub(height)),
     );
     let rect = Rect::new(x, y, width, height);
-    let inner = panel(buffer, rect, palette.accent, palette.panel_bg)?;
+    let inner = panel(buffer, rect, palette.surface1, palette.panel_bg)?;
     let mut rows = Vec::new();
     for (index, item) in items.iter().enumerate() {
         let row_y = inner.y.saturating_add(index as u16);
@@ -201,14 +210,23 @@ pub(crate) fn render_context_menu(
         let highlighted = index == menu.highlighted;
         let style = if highlighted {
             Style::default()
-                .fg(palette.accent_foreground())
-                .bg(palette.accent)
+                .fg(palette.text)
+                .bg(palette.active_row_bg)
                 .add_modifier(Modifier::BOLD)
         } else {
-            Style::default().fg(palette.text).bg(palette.panel_bg)
+            Style::default().fg(palette.subtext0).bg(palette.panel_bg)
         };
         buffer.set_style(row, style);
-        put_text(buffer, row.x, row.y, row.width, item.label, style);
+        if highlighted {
+            let marker_style = Style::default()
+                .fg(palette.accent)
+                .bg(palette.active_row_bg)
+                .add_modifier(Modifier::BOLD);
+            put_text(buffer, row.x, row.y, row.width.min(3), " ▸ ", marker_style);
+        }
+        let text_x = row.x.saturating_add(3);
+        let text_w = row.right().saturating_sub(text_x);
+        put_text(buffer, text_x, row.y, text_w, item.label, style);
         rows.push((row, index));
     }
     Some(OverlayRender {
@@ -237,9 +255,9 @@ fn panel(
     for x in a.x..a.right() {
         b[(x, a.y)]
             .set_symbol(if x == a.x {
-                "┌"
+                "╭"
             } else if x + 1 == a.right() {
-                "┐"
+                "╮"
             } else {
                 "─"
             })
@@ -247,9 +265,9 @@ fn panel(
         let y = a.bottom() - 1;
         b[(x, y)]
             .set_symbol(if x == a.x {
-                "└"
+                "╰"
             } else if x + 1 == a.right() {
-                "┘"
+                "╯"
             } else {
                 "─"
             })

@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::collections::{HashMap, HashSet, VecDeque};
 
 mod actions;
@@ -22,6 +23,7 @@ mod graphics;
 mod input;
 mod input_source;
 mod link_hover;
+mod loom_overlays;
 mod mobile;
 mod mouse;
 mod notification_policy;

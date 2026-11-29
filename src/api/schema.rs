@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use serde::{Deserialize, Serialize};
 
 pub mod agents;
@@ -5,6 +6,7 @@ pub mod commands;
 pub mod common;
 pub mod events;
 pub mod integrations;
+pub mod messages;
 pub(crate) mod operations;
 pub mod panes;
 pub mod plugins;
@@ -20,6 +22,7 @@ pub use commands::*;
 pub use common::*;
 pub use events::*;
 pub use integrations::*;
+pub use messages::*;
 pub use panes::*;
 pub use plugins::*;
 pub use response::*;
@@ -90,6 +93,11 @@ operations::define_operations! {
     AgentStart(AgentStartParams) => "agent.start", true, false;
     AgentPrompt(AgentPromptParams) => "agent.prompt", true, false;
     AgentWait(AgentWaitParams) => "agent.wait", false, false;
+    MessageSend(MessageSendParams) => "message.send", false, false;
+    MessageReply(MessageReplyParams) => "message.reply", false, false;
+    MessageInbox(MessageInboxParams) => "message.inbox", false, false;
+    MessageRead(MessageReadParams) => "message.read", false, false;
+    MessageHistory(MessageHistoryParams) => "message.history", false, false;
     PaneSplit(PaneSplitParams) => "pane.split", true, true;
     PaneSwap(PaneSwapParams) => "pane.swap", true, true;
     PaneMove(PaneMoveParams) => "pane.move", true, false;

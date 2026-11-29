@@ -1,0 +1,17 @@
+{
+  "name": "Loom 移动终端",
+  "short_name": "Loom",
+  "description": "连接本机 Ghostty / Loom 常驻终端会话的移动端控制台",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0b0d12" id="themeColorMeta" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/icon.svg" />
+<title>Loom</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --card: #141821;
+    --card-elev: #1b202d;
+    --border: rgba(255, 255, 255, 0.085);
+    --text: #f1f5f9;
+    --muted: #8b95ab;
+    --accent: #34d399;
+    --accent-fg: #052e1e;
+    --accent-soft: rgba(52, 211, 153, 0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.16);
+    --rose: #fb7185;
+    --rose-soft: rgba(251, 113, 133, 0.15);
+    --blue: #60a5fa;
+    --term-bg: #080a0e;
+    --term-fg: #e2e8f0;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", Menlo, Monaco, Consolas, monospace;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  body[data-theme="light"] {
+    --bg: #f3f5f8;
+    --card: #ffffff;
+    --card-elev: #edf0f5;
+    --border: rgba(15, 23, 42, 0.09);
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #059669;
+    --accent-fg: #ffffff;
+    --accent-soft: rgba(5, 150, 105, 0.12);
+    --amber: #d97706;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --rose: #e11d48;
+    --rose-soft: rgba(225, 29, 72, 0.12);
+    --term-bg: #10131a;
+    --term-fg: #e2e8f0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    height: 100%;
+    height: 100dvh;
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding-top: var(--safe-top);
+    position: relative;
+  }
+
+  .view {
+    flex: 1;
+    min-height: 0;
+    display: none;
+    flex-direction: column;
+  }
+  .view.active { display: flex; }
+
+  /* Shared UI pieces */
+  .scroll-area {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .top-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 2px 0;
+  }
+  .page-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .conn-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 99px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .dot-online, .dot-working { background: var(--accent); box-shadow: 0 0 8px rgba(52, 211, 153, 0.55); }
+  .dot-blocked { background: var(--amber); animation: pulse 1.4s infinite; }
+  .dot-idle, .dot-unknown { background: #64748b; }
+  .dot-done { background: var(--blue); }
+  .dot-offline { background: var(--rose); }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+  }
+
+  .icon-btn {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: transform 0.1s;
+    white-space: nowrap;
+  }
+  .icon-btn:active { transform: scale(0.95); }
+  .icon-btn.accent { background: var(--accent-soft); color: var(--accent); border-color: rgba(52, 211, 153, 0.3); }
+
+  .sec-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  .node-switcher {
+    display: none;
+    gap: 6px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+  }
+  .node-switcher.show { display: flex; }
+  .node-pill {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 7px 10px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.14s;
+  }
+  .node-pill.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.35);
+  }
+
+  /* Blocked Alert Card */
+  .alert-card {
+    border-radius: 18px;
+    padding: 13px 14px;
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.16), rgba(245, 158, 11, 0.05));
+    border: 1px solid rgba(251, 191, 36, 0.42);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .alert-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--amber);
+  }
+  .alert-snippet {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+    background: rgba(0, 0, 0, 0.28);
+    color: #f8fafc;
+    padding: 8px 10px;
+    border-radius: 10px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 92px;
+    overflow: hidden;
+  }
+  .btn-row { display: flex; gap: 8px; }
+  .btn {
+    flex: 1;
+    border: none;
+    border-radius: 11px;
+    padding: 9px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: var(--accent-fg); }
+  .btn-danger { background: var(--rose-soft); color: var(--rose); border: 1px solid rgba(251, 113, 133, 0.3); }
+  .btn-ghost { background: var(--card-elev); color: var(--text); border: 1px solid var(--border); }
+
+  /* Workspace Card */
+  .ws-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .ws-card.focused { border-color: rgba(52, 211, 153, 0.48); }
+  .ws-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ws-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .ws-sub {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 240px;
+  }
+  .status-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 99px;
+    font-family: var(--font-mono);
+    flex-shrink: 0;
+  }
+  .pill-blocked { background: var(--amber-soft); color: var(--amber); }
+  .pill-working { background: var(--accent-soft); color: var(--accent); }
+  .pill-idle { background: var(--card-elev); color: var(--muted); }
+
+  .tab-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .tab-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border-radius: 11px;
+    background: var(--card-elev);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    max-width: 100%;
+  }
+  .tab-chip:active { transform: scale(0.97); }
+  .tab-chip.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .tab-chip-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 180px;
+  }
+
+  /* Terminal View */
+  .term-topbar {
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  .space-select {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+    max-width: 48%;
+  }
+  .term-tools {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .top-tabs-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  .top-tabs-bar::-webkit-scrollbar { display: none; }
+  .top-tab-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 99px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .top-tab-pill.active {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: transparent;
+    font-weight: 700;
+  }
+  .top-tab-pill.active .dot { background: var(--accent-fg); box-shadow: none; }
+
+  .pane-bar {
+    display: none;
+    padding: 6px 12px;
+    gap: 6px;
+    align-items: center;
+    overflow-x: auto;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .pane-bar.show { display: flex; }
+  .pane-pill {
+    border: 1px solid var(--border);
+    background: var(--card-elev);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    font-family: var(--font-mono);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .pane-pill.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+
+  .term-wrap {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    background: var(--term-bg);
+    display: flex;
+    flex-direction: column;
+  }
+  .term-meta {
+    padding: 5px 12px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: #94a3b8;
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .term-meta-cwd {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .term-screen {
+    flex: 1;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 12px 18px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--term-fg);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .term-screen.nowrap {
+    white-space: pre;
+    word-break: normal;
+  }
+  .scroll-bottom-btn {
+    position: absolute;
+    right: 14px;
+    bottom: 12px;
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    background: rgba(15, 23, 42, 0.9);
+    color: #34d399;
+    border-radius: 99px;
+    padding: 6px 12px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: none;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  }
+  .scroll-bottom-btn.show { display: inline-flex; }
+
+  /* Quick Keys + Composer */
+  .quick-keys {
+    display: flex;
+    gap: 6px;
+    padding: 7px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .quick-keys::-webkit-scrollbar { display: none; }
+  .qkey {
+    border: 1px solid var(--border);
+    background: var(--card-elev);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 9px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .qkey:active { transform: scale(0.94); }
+  .qkey.yes { background: var(--accent-soft); color: var(--accent); border-color: rgba(52, 211, 153, 0.35); }
+  .qkey.danger { background: var(--rose-soft); color: var(--rose); border-color: rgba(251, 113, 133, 0.35); }
+
+  .composer {
+    padding: 7px 10px 8px;
+    background: var(--card);
+    display: flex;
+    align-items: flex-end;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .composer-mode-btn {
+    height: 38px;
+    padding: 0 9px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--card-elev);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .composer-mode-btn.text-only { color: var(--amber); border-color: rgba(251, 191, 36, 0.4); }
+  .composer-input {
+    flex: 1;
+    min-height: 38px;
+    max-height: 110px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 13px;
+    padding: 9px 12px;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.35;
+    resize: none;
+    outline: none;
+  }
+  .composer-input:focus { border-color: var(--accent); }
+  .send-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    border: none;
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+  }
+  .send-btn:active { transform: scale(0.94); }
+
+  /* Service View */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 12px 14px;
+  }
+  .stat-k { font-size: 11.5px; color: var(--muted); }
+  .stat-v { font-size: 19px; font-weight: 700; margin-top: 4px; font-family: var(--font-mono); }
+
+  .kv-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .kv-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 14px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--border);
+  }
+  .kv-row:last-child { border-bottom: none; }
+  .kv-val {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    text-align: right;
+    word-break: break-all;
+  }
+
+  /* Bottom Navigation */
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 6px 12px calc(8px + var(--safe-bottom));
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .nav-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 0;
+    cursor: pointer;
+    position: relative;
+  }
+  .nav-btn.active { color: var(--accent); font-weight: 700; }
+  .nav-ico { font-size: 18px; line-height: 1; }
+  .nav-badge {
+    position: absolute;
+    top: 0;
+    right: calc(50% - 22px);
+    background: var(--amber);
+    color: #1c1000;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 99px;
+    display: none;
+  }
+
+  /* Modal / Sheet */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.58);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 60;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet {
+    width: 100%;
+    max-width: 720px;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    border-radius: 22px 22px 0 0;
+    padding: 16px 18px calc(18px + var(--safe-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .sheet-title { font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+  .field-input {
+    width: 100%;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 14px;
+    outline: none;
+  }
+  .field-input:focus { border-color: var(--accent); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: calc(14px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%) translateY(-18px);
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #ecfdf5;
+    padding: 8px 15px;
+    border-radius: 99px;
+    font-size: 12.5px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    z-index: 90;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .empty-state {
+    text-align: center;
+    padding: 36px 20px;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.7;
+  }
+</style>
+</head>
+<body data-theme="dark">
+<div class="app">
+
+  <!-- VIEW 1: SPACES OVERVIEW -->
+  <section class="view active" id="viewSpaces">
+    <div class="scroll-area">
+      <div class="top-header">
+        <div class="page-title">会话空间</div>
+        <div class="header-right">
+          <div class="conn-pill" id="connPill">
+            <span class="dot dot-idle" id="connDot"></span>
+            <span id="connText">连接中…</span>
+          </div>
+          <button class="icon-btn" id="themeBtn" title="切换深浅主题">☾</button>
+        </div>
+      </div>
+
+      <div class="node-switcher" id="nodeSwitcher"></div>
+
+      <div id="blockedSection" style="display:flex;flex-direction:column;gap:10px;"></div>
+      <div id="workingSection" style="display:none;flex-direction:column;gap:8px;"></div>
+
+      <div class="sec-row">
+        <span>全部空间 (<span id="wsCount">0</span>)</span>
+        <button class="icon-btn accent" id="openNewWsBtn">+ 新空间</button>
+      </div>
+
+      <div id="wsList" style="display:flex;flex-direction:column;gap:11px;"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 2: TERMINAL -->
+  <section class="view" id="viewTerm">
+    <div class="term-topbar">
+      <select class="space-select" id="termWsSelect"></select>
+      <div class="term-tools">
+        <button class="icon-btn" id="fontDownBtn">A-</button>
+        <button class="icon-btn" id="fontUpBtn">A+</button>
+        <button class="icon-btn" id="wrapBtn">折行</button>
+        <button class="icon-btn accent" id="newTabBtn">+Tab</button>
+        <button class="icon-btn" id="moreActionsBtn">⋯</button>
+      </div>
+    </div>
+
+    <div class="top-tabs-bar" id="topTabsBar"></div>
+    <div class="pane-bar" id="paneBar"></div>
+
+    <div class="term-wrap">
+      <div class="term-meta">
+        <span class="term-meta-cwd" id="termMetaCwd">~</span>
+        <span id="termMetaStatus">idle</span>
+      </div>
+      <div class="term-screen" id="termScreen">正在加载终端画面…</div>
+      <button class="scroll-bottom-btn" id="scrollBottomBtn">↓ 回到底部</button>
+    </div>
+
+    <div class="quick-keys" id="quickKeys">
+      <button class="qkey yes" data-input="y">✓ y</button>
+      <button class="qkey danger" data-input="n">✕ n</button>
+      <button class="qkey" data-key="esc">Esc</button>
+      <button class="qkey" data-key="tab">Tab</button>
+      <button class="qkey" data-key="shift+tab">⇧Tab</button>
+      <button class="qkey danger" data-key="ctrl+c">Ctrl+C</button>
+      <button class="qkey" data-key="up">↑</button>
+      <button class="qkey" data-key="down">↓</button>
+      <button class="qkey" data-key="left">←</button>
+      <button class="qkey" data-key="right">→</button>
+      <button class="qkey" data-key="enter">↵ Enter</button>
+    </div>
+
+    <form class="composer" id="composerForm">
+      <button type="button" class="composer-mode-btn" id="sendModeBtn" title="切换发送模式">发+↵</button>
+      <textarea class="composer-input" id="cmdInput" rows="1" placeholder="输入命令或中文回复 Agent…"></textarea>
+      <button type="submit" class="send-btn" title="发送">↑</button>
+    </form>
+  </section>
+
+  <!-- VIEW 3: SERVICE -->
+  <section class="view" id="viewService">
+    <div class="scroll-area">
+      <div class="top-header">
+        <div class="page-title">本机常驻服务</div>
+        <button class="icon-btn" id="refreshServiceBtn">刷新</button>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-k">Loom 核心状态</div>
+          <div class="stat-v" id="svcHerdrState" style="color:var(--accent);">--</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-k">空间 / Tab / Pane</div>
+          <div class="stat-v" id="svcCounts">--</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-k">Web 网关运行时长</div>
+          <div class="stat-v" id="svcUptime">--</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-k">网关内存 / 在线数</div>
+          <div class="stat-v" id="svcMem">--</div>
+        </div>
+      </div>
+
+      <div class="sec-row"><span>连接与安全</span></div>
+      <div class="kv-card" id="svcKvCard"></div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn btn-primary" id="copyTsIpBtn">复制 Tailscale IP 访问地址</button>
+        <button class="btn btn-ghost" id="copyTsDnsBtn">复制 Tailscale MagicDNS 地址</button>
+      </div>
+
+      <div class="sec-row"><span>后续切公网说明</span></div>
+      <div class="kv-card">
+        <div class="kv-row" style="flex-direction:column;align-items:flex-start;gap:6px;line-height:1.6;">
+          <div style="font-weight:600;">已预留公网扩展能力</div>
+          <div style="font-size:12px;color:var(--muted);">
+            当前默认仅允许本机与 Tailscale 免密直连。以后如需接入 Cloudflare Tunnel / frp / Caddy 公网访问，只需在环境变量设置 <code>LOOM_TOKEN=你的密钥</code> 即可自动开启鉴权，无需改代码。
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-nav="spaces">
+      <span class="nav-ico">❖</span>
+      <span>空间</span>
+      <span class="nav-badge" id="blockedBadge">0</span>
+    </button>
+    <button class="nav-btn" data-nav="term">
+      <span class="nav-ico">⌘</span>
+      <span>终端</span>
+    </button>
+    <button class="nav-btn" data-nav="service">
+      <span class="nav-ico">⚡</span>
+      <span>服务</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Sheet: New Workspace / Tab -->
+<div class="sheet-backdrop" id="createSheet">
+  <div class="sheet">
+    <div class="sheet-title">
+      <span id="createSheetTitle">新建空间</span>
+      <button class="icon-btn" id="closeCreateSheet">取消</button>
+    </div>
+    <input class="field-input" id="createLabelInput" type="text" placeholder="名称（可选，如 coding / 调试）" />
+    <input class="field-input" id="createCwdInput" type="text" placeholder="工作目录（可选，如 ~/codes）" />
+    <button class="btn btn-primary" id="confirmCreateBtn">创建并进入</button>
+  </div>
+</div>
+
+<!-- Sheet: More Terminal Actions -->
+<div class="sheet-backdrop" id="moreSheet">
+  <div class="sheet">
+    <div class="sheet-title">
+      <span>当前终端操作</span>
+      <button class="icon-btn" id="closeMoreSheet">关闭</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" data-more="split-right">◫ 左右分屏</button>
+      <button class="btn btn-ghost" data-more="split-down">⬓ 上下分屏</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" data-more="clear">清空屏幕</button>
+      <button class="btn btn-ghost" data-more="sync-ghostty">同步焦点到 Ghostty</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-danger" data-more="close-pane">关闭当前 Pane</button>
+      <button class="btn btn-danger" data-more="close-tab">关闭当前 Tab</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  // ===== Local UI State =====
+  const ui = {
+    nav: 'spaces',
+    theme: localStorage.getItem('td_theme') || 'dark',
+    fontSize: Number(localStorage.getItem('td_font') || 12),
+    wrap: localStorage.getItem('td_wrap') !== '0',
+    sendEnter: true,
+    selectedWsId: null,
+    selectedTabId: null,
+    selectedPaneId: null,
+    stickBottom: true,
+    snapshot: null,
+    paneContent: {},
+    info: null,
+    createMode: 'workspace', // workspace | tab
+    es: null,
+    connected: false,
+    nodes: [],
+    selectedNodeId: localStorage.getItem('loom_node') || '',
+  };
+
+  function apiUrl(basePath, extraParams = {}) {
+    const params = new URLSearchParams(extraParams);
+    if (ui.selectedNodeId) params.set('node', ui.selectedNodeId);
+    const qs = params.toString();
+    return qs ? `${basePath}?${qs}` : basePath;
+  }
+
+  function currentNodeName() {
+    const n = ui.nodes.find((x) => x.id === ui.selectedNodeId);
+    return n?.name || (ui.info?.hostname || 'Mac').replace(/\.local$/, '');
+  }
+
+  function renderNodeSwitcher() {
+    const el = $('nodeSwitcher');
+    if (ui.nodes.length <= 1) {
+      el.classList.remove('show');
+      return;
+    }
+    el.classList.add('show');
+    el.innerHTML = '';
+    ui.nodes.forEach((n) => {
+      const btn = document.createElement('button');
+      btn.className = `node-pill ${n.id === ui.selectedNodeId ? 'active' : ''}`;
+      btn.innerHTML = `<span class="dot ${n.id === ui.selectedNodeId && ui.connected ? 'dot-online' : 'dot-idle'}"></span><span>${escapeHtml(n.name)}</span>`;
+      btn.onclick = () => switchNode(n.id);
+      el.appendChild(btn);
+    });
+  }
+
+  function switchNode(nodeId) {
+    if (ui.selectedNodeId === nodeId) return;
+    ui.selectedNodeId = nodeId;
+    localStorage.setItem('loom_node', nodeId);
+    ui.snapshot = null;
+    ui.paneContent = {};
+    ui.selectedWsId = null;
+    ui.selectedTabId = null;
+    ui.selectedPaneId = null;
+    ui.info = null;
+    ui.connected = false;
+    renderNodeSwitcher();
+    renderAll();
+    fetchInfo();
+    connectStream();
+    showToast(`已切换到 ${currentNodeName()}`);
+  }
+
+  async function fetchNodes() {
+    try {
+      const res = await fetch('/api/nodes');
+      if (!res.ok) return;
+      const data = await res.json();
+      ui.nodes = data.nodes || [];
+      if (ui.nodes.length > 0 && !ui.nodes.some((n) => n.id === ui.selectedNodeId)) {
+        const selfNode = ui.nodes.find((n) => n.self) || ui.nodes[0];
+        ui.selectedNodeId = selfNode.id;
+      }
+      renderNodeSwitcher();
+    } catch {
+      // ignore
+    }
+  }
+
+  function applyTheme() {
+    document.body.setAttribute('data-theme', ui.theme);
+    $('themeBtn').textContent = ui.theme === 'dark' ? '☀' : '☾';
+    $('themeColorMeta').setAttribute('content', ui.theme === 'dark' ? '#0b0d12' : '#f3f5f8');
+    localStorage.setItem('td_theme', ui.theme);
+  }
+  applyTheme();
+
+  function applyTermPrefs() {
+    const scr = $('termScreen');
+    scr.style.fontSize = `${ui.fontSize}px`;
+    scr.classList.toggle('nowrap', !ui.wrap);
+    $('wrapBtn').classList.toggle('accent', ui.wrap);
+    localStorage.setItem('td_font', String(ui.fontSize));
+    localStorage.setItem('td_wrap', ui.wrap ? '1' : '0');
+  }
+  applyTermPrefs();
+
+  let toastTimer;
+  function showToast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // ===== ANSI SGR (16 / 256 / 24-bit TrueColor) to HTML =====
+  const ANSI_16 = [
+    '#1e2430', '#f87171', '#34d399', '#fbbf24', '#60a5fa', '#c084fc', '#22d3ee', '#e2e8f0',
+    '#64748b', '#fca5a5', '#6ee7b7', '#fde68a', '#93c5fd', '#d8b4fe', '#67e8f9', '#ffffff',
+  ];
+
+  function ansi256Color(n) {
+    if (n < 16) return ANSI_16[n] || '#e2e8f0';
+    if (n >= 232) {
+      const v = 8 + (n - 232) * 10;
+      return `rgb(${v},${v},${v})`;
+    }
+    const idx = n - 16;
+    const r = Math.floor(idx / 36);
+    const g = Math.floor((idx % 36) / 6);
+    const b = idx % 6;
+    const lvl = [0, 95, 135, 175, 215, 255];
+    return `rgb(${lvl[r]},${lvl[g]},${lvl[b]})`;
+  }
+
+  function ansiToHtml(raw) {
+    if (!raw) return '<span style="color:#64748b;">(空白终端)</span>';
+    // Strip OSC sequences and non-SGR CSI cursor controls cleanly
+    let clean = raw
+      .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+      .replace(/\x1b\[[0-9;?]*[A-LN-Za-ln-z]/g, '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '');
+
+    const parts = clean.split(/(\x1b\[[0-9;]*m)/g);
+    let fg = null, bg = null, bold = false, dim = false, underline = false, inverse = false;
+    let out = '';
+
+    for (const part of parts) {
+      if (part.startsWith('\x1b[') && part.endsWith('m')) {
+        const rawCodes = part.slice(2, -1);
+        const codes = rawCodes === '' ? [0] : rawCodes.split(';').map((x) => Number(x || 0));
+        for (let i = 0; i < codes.length; i++) {
+          const c = codes[i];
+          if (c === 0) { fg = bg = null; bold = dim = underline = inverse = false; }
+          else if (c === 1) bold = true;
+          else if (c === 2) dim = true;
+          else if (c === 4) underline = true;
+          else if (c === 7) inverse = true;
+          else if (c === 22) { bold = false; dim = false; }
+          else if (c === 24) underline = false;
+          else if (c === 27) inverse = false;
+          else if (c >= 30 && c <= 37) fg = ANSI_16[c - 30];
+          else if (c === 39) fg = null;
+          else if (c >= 40 && c <= 47) bg = ANSI_16[c - 40];
+          else if (c === 49) bg = null;
+          else if (c >= 90 && c <= 97) fg = ANSI_16[c - 90 + 8];
+          else if (c >= 100 && c <= 107) bg = ANSI_16[c - 100 + 8];
+          else if (c === 38 || c === 48) {
+            const isFg = c === 38;
+            if (codes[i + 1] === 5 && codes[i + 2] !== undefined) {
+              const col = ansi256Color(codes[i + 2]);
+              if (isFg) fg = col; else bg = col;
+              i += 2;
+            } else if (codes[i + 1] === 2 && codes[i + 4] !== undefined) {
+              const col = `rgb(${codes[i + 2]},${codes[i + 3]},${codes[i + 4]})`;
+              if (isFg) fg = col; else bg = col;
+              i += 4;
+            }
+          }
+        }
+        continue;
+      }
+      if (!part) continue;
+      const styles = [];
+      const effFg = inverse ? (bg || '#080a0e') : fg;
+      const effBg = inverse ? (fg || '#e2e8f0') : bg;
+      if (effFg) styles.push(`color:${effFg}`);
+      if (effBg) styles.push(`background:${effBg}`);
+      if (bold) styles.push('font-weight:700');
+      if (dim) styles.push('opacity:0.62');
+      if (underline) styles.push('text-decoration:underline');
+      const txt = escapeHtml(part);
+      out += styles.length ? `<span style="${styles.join(';')}">${txt}</span>` : txt;
+    }
+    return out;
+  }
+
+  // ===== Helpers over Snapshot =====
+  function ensureSelection() {
+    const snap = ui.snapshot;
+    if (!snap || !snap.workspaces?.length) return;
+    if (!ui.selectedWsId || !snap.workspaces.some((w) => w.workspace_id === ui.selectedWsId)) {
+      ui.selectedWsId = snap.focused_workspace_id || snap.workspaces[0].workspace_id;
+    }
+    const wsTabs = (snap.tabs || []).filter((t) => t.workspace_id === ui.selectedWsId);
+    if (!ui.selectedTabId || !wsTabs.some((t) => t.tab_id === ui.selectedTabId)) {
+      const wsObj = snap.workspaces.find((w) => w.workspace_id === ui.selectedWsId);
+      ui.selectedTabId = wsObj?.active_tab_id || wsTabs[0]?.tab_id || null;
+    }
+    const tabPanes = (snap.panes || []).filter((p) => p.tab_id === ui.selectedTabId);
+    if (!ui.selectedPaneId || !tabPanes.some((p) => p.pane_id === ui.selectedPaneId)) {
+      const focused = tabPanes.find((p) => p.focused) || tabPanes[0];
+      ui.selectedPaneId = focused?.pane_id || null;
+    }
+  }
+
+  function shortPath(p) {
+    if (!p) return '~';
+    return p.replace(/^\/Users\/[^/]+/, '~');
+  }
+
+  function paneDisplayName(p) {
+    return p.label || p.display_agent || p.agent || p.title || p.terminal_title_stripped || shortPath(p.foreground_cwd || p.cwd).split('/').pop() || p.pane_id;
+  }
+
+  function statusRank(s) {
+    if (s === 'blocked') return 3;
+    if (s === 'working') return 2;
+    if (s === 'done') return 1;
+    return 0;
+  }
+
+  function wsAggStatus(wsId) {
+    const panes = (ui.snapshot?.panes || []).filter((p) => p.workspace_id === wsId);
+    const blocked = panes.filter((p) => p.agent_status === 'blocked').length;
+    const working = panes.filter((p) => p.agent_status === 'working').length;
+    if (blocked > 0) return { kind: 'blocked', label: `! ${blocked} 等确认` };
+    if (working > 0) return { kind: 'working', label: `● ${working} 运行中` };
+    const tabCount = (ui.snapshot?.tabs || []).filter((t) => t.workspace_id === wsId).length;
+    return { kind: 'idle', label: `${tabCount} tabs` };
+  }
+
+  function tabAggStatus(tabId) {
+    const panes = (ui.snapshot?.panes || []).filter((p) => p.tab_id === tabId);
+    let best = 'idle';
+    for (const p of panes) {
+      if (statusRank(p.agent_status) > statusRank(best)) best = p.agent_status;
+    }
+    return best;
+  }
+
+  // ===== API Actions =====
+  async function postAction(payload, toastMsg) {
+    try {
+      const res = await fetch(apiUrl('/api/action'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) throw new Error(data.error || '操作失败');
+      if (toastMsg) showToast(toastMsg);
+      setTimeout(() => fetchPaneNow(), 180);
+      return data.result;
+    } catch (err) {
+      showToast(`失败: ${err.message}`);
+      throw err;
+    }
+  }
+
+  async function fetchPaneNow(paneId = ui.selectedPaneId) {
+    if (!paneId) return;
+    try {
+      const res = await fetch(apiUrl(`/api/pane/${encodeURIComponent(paneId)}/read`, { lines: 240, format: 'ansi' }));
+      if (!res.ok) return;
+      const data = await res.json();
+      ui.paneContent[paneId] = data;
+      if (ui.selectedPaneId === paneId) renderTerminalScreen();
+    } catch {
+      // ignore
+    }
+  }
+
+  async function fetchInfo() {
+    try {
+      const res = await fetch(apiUrl('/api/info'));
+      if (!res.ok) {
+        ui.connected = false;
+        renderConnBadge(`${currentNodeName()} 离线`);
+        return;
+      }
+      ui.info = await res.json();
+      renderService();
+    } catch {
+      ui.connected = false;
+      renderConnBadge(`${currentNodeName()} 离线`);
+    }
+  }
+
+  // ===== SSE Connection =====
+  function connectStream() {
+    if (ui.es) {
+      ui.es.close();
+      ui.es = null;
+    }
+    const params = { lines: 240 };
+    if (ui.selectedPaneId) params.pane_id = ui.selectedPaneId;
+    const es = new EventSource(apiUrl('/api/stream', params));
+    ui.es = es;
+
+    es.onopen = () => {
+      ui.connected = true;
+      renderConnBadge();
+    };
+
+    es.addEventListener('snapshot', (e) => {
+      ui.connected = true;
+      const prevPane = ui.selectedPaneId;
+      ui.snapshot = JSON.parse(e.data);
+      ensureSelection();
+      renderAll();
+      if (!prevPane && ui.selectedPaneId) {
+        connectStream();
+      }
+    });
+
+    es.addEventListener('pane', (e) => {
+      const read = JSON.parse(e.data);
+      if (read?.pane_id) {
+        ui.paneContent[read.pane_id] = read;
+        if (read.pane_id === ui.selectedPaneId) renderTerminalScreen();
+      }
+    });
+
+    es.addEventListener('status', (e) => {
+      const st = JSON.parse(e.data);
+      if (st.herdr_online === false) {
+        ui.connected = false;
+        renderConnBadge('Loom 离线');
+      }
+    });
+
+    es.onerror = () => {
+      ui.connected = false;
+      renderConnBadge('重连中…');
+    };
+  }
+
+  // ===== Renderers =====
+  function renderConnBadge(customText) {
+    const dot = $('connDot');
+    const txt = $('connText');
+    if (ui.connected) {
+      dot.className = 'dot dot-online';
+      txt.textContent = customText || `${currentNodeName()} · 在线`;
+    } else {
+      dot.className = 'dot dot-offline';
+      txt.textContent = customText || '连接中…';
+    }
+    renderNodeSwitcher();
+  }
+
+  function switchNav(name) {
+    ui.nav = name;
+    document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+    if (name === 'spaces') $('viewSpaces').classList.add('active');
+    else if (name === 'term') {
+      $('viewTerm').classList.add('active');
+      renderTerminal();
+      fetchPaneNow();
+    } else if (name === 'service') {
+      $('viewService').classList.add('active');
+      fetchInfo();
+    }
+    document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === name));
+  }
+
+  function openTabInMobile(wsId, tabId, paneId = null) {
+    ui.selectedWsId = wsId;
+    ui.selectedTabId = tabId;
+    const panes = (ui.snapshot?.panes || []).filter((p) => p.tab_id === tabId);
+    ui.selectedPaneId = paneId || panes.find((p) => p.focused)?.pane_id || panes[0]?.pane_id || null;
+    ui.stickBottom = true;
+    switchNav('term');
+    connectStream();
+    fetchPaneNow();
+    // Sync focus to Herdr so Ghostty follows seamlessly
+    postAction({ action: 'focus_tab', tab_id: tabId }).catch(() => {});
+  }
+
+  function renderSpaces() {
+    const snap = ui.snapshot;
+    if (!snap) {
+      $('wsList').innerHTML = `<div class="empty-state">正在连接本机 Herdr 会话…</div>`;
+      return;
+    }
+
+    const workspaces = snap.workspaces || [];
+    const tabs = snap.tabs || [];
+    const panes = snap.panes || [];
+    const previews = snap.blocked_previews || {};
+
+    $('wsCount').textContent = workspaces.length;
+
+    // 1. Blocked alert cards
+    const blockedPanes = panes.filter((p) => p.agent_status === 'blocked');
+    const badge = $('blockedBadge');
+    badge.style.display = blockedPanes.length ? 'inline-block' : 'none';
+    badge.textContent = String(blockedPanes.length);
+
+    const blockedEl = $('blockedSection');
+    blockedEl.innerHTML = '';
+    blockedPanes.forEach((p) => {
+      const ws = workspaces.find((w) => w.workspace_id === p.workspace_id);
+      const tab = tabs.find((t) => t.tab_id === p.tab_id);
+      const card = document.createElement('div');
+      card.className = 'alert-card';
+      card.innerHTML = `
+        <div class="alert-head">
+          <span>⚡ 等待你确认 · ${escapeHtml(ws?.label || p.workspace_id)}</span>
+          <span>${escapeHtml(tab?.label || paneDisplayName(p))}</span>
+        </div>
+        <div class="alert-snippet">${escapeHtml(previews[p.pane_id] || 'Agent 正在等待你的审批或输入')}</div>
+        <div class="btn-row">
+          <button class="btn btn-primary" data-act="y">✓ 批准 (y)</button>
+          <button class="btn btn-danger" data-act="n">✕ 拒绝 (n)</button>
+          <button class="btn btn-ghost" data-act="open">进终端</button>
+        </div>
+      `;
+      card.querySelector('[data-act="y"]').onclick = () =>
+        postAction({ action: 'send_input', pane_id: p.pane_id, text: 'y', keys: ['enter'] }, '已发送 y 批准');
+      card.querySelector('[data-act="n"]').onclick = () =>
+        postAction({ action: 'send_input', pane_id: p.pane_id, text: 'n', keys: ['enter'] }, '已发送 n 拒绝');
+      card.querySelector('[data-act="open"]').onclick = () => openTabInMobile(p.workspace_id, p.tab_id, p.pane_id);
+      blockedEl.appendChild(card);
+    });
+
+    // 2. Working agents quick strip
+    const workingPanes = panes.filter((p) => p.agent_status === 'working');
+    const workingEl = $('workingSection');
+    if (workingPanes.length > 0) {
+      workingEl.style.display = 'flex';
+      workingEl.innerHTML = `<div class="sec-row"><span>运行中的 Agent (${workingPanes.length})</span></div><div class="tab-chips" id="workingChips"></div>`;
+      const wrap = workingEl.querySelector('#workingChips');
+      workingPanes.forEach((p) => {
+        const ws = workspaces.find((w) => w.workspace_id === p.workspace_id);
+        const tab = tabs.find((t) => t.tab_id === p.tab_id);
+        const chip = document.createElement('button');
+        chip.className = 'tab-chip active';
+        chip.innerHTML = `<span class="dot dot-working"></span><span class="tab-chip-label">${escapeHtml(ws?.label || '')} / ${escapeHtml(tab?.label || paneDisplayName(p))}</span>`;
+        chip.onclick = () => openTabInMobile(p.workspace_id, p.tab_id, p.pane_id);
+        wrap.appendChild(chip);
+      });
+    } else {
+      workingEl.style.display = 'none';
+    }
+
+    // 3. Workspaces list
+    const listEl = $('wsList');
+    listEl.innerHTML = '';
+    if (workspaces.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">还没有打开的空间，点击右上角「+ 新空间」创建一个。</div>`;
+      return;
+    }
+
+    workspaces.forEach((w) => {
+      const agg = wsAggStatus(w.workspace_id);
+      const wsTabs = tabs.filter((t) => t.workspace_id === w.workspace_id);
+      const firstPane = panes.find((p) => p.workspace_id === w.workspace_id);
+      const card = document.createElement('div');
+      card.className = `ws-card ${w.workspace_id === snap.focused_workspace_id ? 'focused' : ''}`;
+      card.innerHTML = `
+        <div class="ws-head">
+          <div style="min-width:0;">
+            <div class="ws-title">${escapeHtml(w.label || w.workspace_id)}</div>
+            <div class="ws-sub">${escapeHtml(shortPath(firstPane?.foreground_cwd || firstPane?.cwd || ''))}</div>
+          </div>
+          <span class="status-pill pill-${agg.kind}">${agg.label}</span>
+        </div>
+        <div class="tab-chips"></div>
+      `;
+      const chipsWrap = card.querySelector('.tab-chips');
+      wsTabs.forEach((t) => {
+        const st = tabAggStatus(t.tab_id);
+        const chip = document.createElement('button');
+        chip.className = `tab-chip ${t.tab_id === ui.selectedTabId ? 'active' : ''}`;
+        chip.innerHTML = `
+          <span class="dot dot-${st}"></span>
+          <span class="tab-chip-label">${escapeHtml(t.label || `Tab ${t.number}`)}</span>
+          ${t.pane_count > 1 ? `<span style="font-size:10.5px;color:var(--muted);">[${t.pane_count}]</span>` : ''}
+        `;
+        chip.onclick = () => openTabInMobile(w.workspace_id, t.tab_id);
+        chipsWrap.appendChild(chip);
+      });
+      listEl.appendChild(card);
+    });
+  }
+
+  function renderTerminal() {
+    const snap = ui.snapshot;
+    if (!snap) return;
+    ensureSelection();
+
+    const workspaces = snap.workspaces || [];
+    const wsTabs = (snap.tabs || []).filter((t) => t.workspace_id === ui.selectedWsId);
+    const tabPanes = (snap.panes || []).filter((p) => p.tab_id === ui.selectedTabId);
+    const curPane = tabPanes.find((p) => p.pane_id === ui.selectedPaneId) || tabPanes[0];
+
+    // Workspace dropdown
+    const sel = $('termWsSelect');
+    sel.innerHTML = workspaces
+      .map((w) => `<option value="${w.workspace_id}" ${w.workspace_id === ui.selectedWsId ? 'selected' : ''}>❖ ${escapeHtml(w.label || w.workspace_id)}</option>`)
+      .join('');
+
+    // Top horizontal tabs
+    const tabsBar = $('topTabsBar');
+    tabsBar.innerHTML = '';
+    wsTabs.forEach((t) => {
+      const st = tabAggStatus(t.tab_id);
+      const btn = document.createElement('button');
+      btn.className = `top-tab-pill ${t.tab_id === ui.selectedTabId ? 'active' : ''}`;
+      btn.innerHTML = `
+        <span class="dot dot-${st}"></span>
+        <span>${escapeHtml(t.label || `Tab ${t.number}`)}</span>
+        ${t.pane_count > 1 ? `<span style="opacity:0.7;font-size:11px;">[${t.pane_count}]</span>` : ''}
+      `;
+      btn.onclick = () => openTabInMobile(ui.selectedWsId, t.tab_id);
+      tabsBar.appendChild(btn);
+    });
+
+    // Multi-pane switcher
+    const paneBar = $('paneBar');
+    if (tabPanes.length > 1) {
+      paneBar.classList.add('show');
+      paneBar.innerHTML = '';
+      tabPanes.forEach((p, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `pane-pill ${p.pane_id === ui.selectedPaneId ? 'active' : ''}`;
+        btn.textContent = `Pane ${idx + 1}: ${paneDisplayName(p)}`;
+        btn.onclick = () => {
+          ui.selectedPaneId = p.pane_id;
+          ui.stickBottom = true;
+          connectStream();
+          fetchPaneNow(p.pane_id);
+          renderTerminal();
+          postAction({ action: 'focus_pane', pane_id: p.pane_id }).catch(() => {});
+        };
+        paneBar.appendChild(btn);
+      });
+    } else {
+      paneBar.classList.remove('show');
+    }
+
+    // Pane meta header
+    if (curPane) {
+      $('termMetaCwd').textContent = `${paneDisplayName(curPane)} · ${shortPath(curPane.foreground_cwd || curPane.cwd)}`;
+      const stMap = { blocked: '⚡ 等待确认', working: '● 运行中', idle: '○ 空闲', done: '✓ 完成', unknown: '终端' };
+      $('termMetaStatus').textContent = stMap[curPane.agent_status] || curPane.agent_status;
+    }
+
+    renderTerminalScreen();
+  }
+
+  function renderTerminalScreen() {
+    const scr = $('termScreen');
+    const data = ui.paneContent[ui.selectedPaneId];
+    if (!data) {
+      scr.innerHTML = '<span style="color:#64748b;">正在读取终端输出…</span>';
+      return;
+    }
+    const prevTop = scr.scrollTop;
+    scr.innerHTML = ansiToHtml(data.text || '');
+    if (ui.stickBottom) {
+      scr.scrollTop = scr.scrollHeight;
+    } else {
+      scr.scrollTop = prevTop;
+    }
+  }
+
+  function formatDuration(sec) {
+    if (!Number.isFinite(sec)) return '--';
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    if (d > 0) return `${d}d ${h}h`;
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m}m ${sec % 60}s`;
+  }
+
+  function renderService() {
+    const info = ui.info;
+    const snap = ui.snapshot;
+    if (snap) {
+      $('svcCounts').textContent = `${snap.workspaces?.length || 0} / ${snap.tabs?.length || 0} / ${snap.panes?.length || 0}`;
+    }
+    if (!info) return;
+    $('svcHerdrState').textContent = info.herdr_online ? `v${info.herdr?.version || 'ok'}` : '离线';
+    $('svcHerdrState').style.color = info.herdr_online ? 'var(--accent)' : 'var(--rose)';
+    $('svcUptime').textContent = formatDuration(info.uptime_sec);
+    $('svcMem').textContent = `${info.memory_mb}MB · ${info.sse_clients}连`;
+
+    const rows = [
+      ['Tailscale IP', info.urls?.tailscale_ip || '未检测到'],
+      ['MagicDNS', info.urls?.tailscale_dns || '未配置'],
+      ['鉴权模式', info.auth_mode === 'tailscale-only' ? 'Tailscale 免密直连' : info.auth_mode],
+      ['Loom Socket', info.socket_path],
+      ['协议版本', info.herdr?.protocol ? `v${info.herdr.protocol}` : '--'],
+    ];
+    $('svcKvCard').innerHTML = rows
+      .map(([k, v]) => `<div class="kv-row"><span>${k}</span><span class="kv-val">${escapeHtml(v)}</span></div>`)
+      .join('');
+    renderConnBadge();
+  }
+
+  function renderAll() {
+    renderConnBadge();
+    renderSpaces();
+    if (ui.nav === 'term') renderTerminal();
+    if (ui.nav === 'service') renderService();
+  }
+
+  // ===== Event Listeners =====
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    btn.onclick = () => switchNav(btn.dataset.nav);
+  });
+
+  $('themeBtn').onclick = () => {
+    ui.theme = ui.theme === 'dark' ? 'light' : 'dark';
+    applyTheme();
+  };
+
+  $('termWsSelect').onchange = (e) => {
+    const wsId = e.target.value;
+    const ws = (ui.snapshot?.workspaces || []).find((w) => w.workspace_id === wsId);
+    const tabId = ws?.active_tab_id || (ui.snapshot?.tabs || []).find((t) => t.workspace_id === wsId)?.tab_id;
+    if (tabId) openTabInMobile(wsId, tabId);
+  };
+
+  $('fontDownBtn').onclick = () => { ui.fontSize = Math.max(9, ui.fontSize - 1); applyTermPrefs(); };
+  $('fontUpBtn').onclick = () => { ui.fontSize = Math.min(17, ui.fontSize + 1); applyTermPrefs(); };
+  $('wrapBtn').onclick = () => { ui.wrap = !ui.wrap; applyTermPrefs(); };
+
+  // Terminal scroll auto-stick handling
+  $('termScreen').addEventListener('scroll', () => {
+    const scr = $('termScreen');
+    const atBottom = scr.scrollHeight - scr.scrollTop - scr.clientHeight < 36;
+    ui.stickBottom = atBottom;
+    $('scrollBottomBtn').classList.toggle('show', !atBottom);
+  });
+  $('scrollBottomBtn').onclick = () => {
+    const scr = $('termScreen');
+    ui.stickBottom = true;
+    scr.scrollTop = scr.scrollHeight;
+    $('scrollBottomBtn').classList.remove('show');
+  };
+
+  // Quick keys
+  $('quickKeys').querySelectorAll('.qkey').forEach((btn) => {
+    btn.onclick = () => {
+      if (!ui.selectedPaneId) return;
+      if (btn.dataset.input) {
+        postAction({ action: 'send_input', pane_id: ui.selectedPaneId, text: btn.dataset.input, keys: ['enter'] });
+      } else if (btn.dataset.key) {
+        postAction({ action: 'send_keys', pane_id: ui.selectedPaneId, keys: [btn.dataset.key] });
+      }
+      ui.stickBottom = true;
+    };
+  });
+
+  // Composer
+  $('sendModeBtn').onclick = () => {
+    ui.sendEnter = !ui.sendEnter;
+    $('sendModeBtn').textContent = ui.sendEnter ? '发+↵' : '仅粘贴';
+    $('sendModeBtn').classList.toggle('text-only', !ui.sendEnter);
+  };
+
+  const cmdInput = $('cmdInput');
+  cmdInput.addEventListener('input', () => {
+    cmdInput.style.height = 'auto';
+    cmdInput.style.height = `${Math.min(110, cmdInput.scrollHeight)}px`;
+  });
+  cmdInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      $('composerForm').requestSubmit();
+    }
+  });
+
+  $('composerForm').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!ui.selectedPaneId) return;
+    const text = cmdInput.value;
+    cmdInput.value = '';
+    cmdInput.style.height = 'auto';
+    ui.stickBottom = true;
+    if (!text && ui.sendEnter) {
+      await postAction({ action: 'send_keys', pane_id: ui.selectedPaneId, keys: ['enter'] });
+      return;
+    }
+    if (ui.sendEnter) {
+      await postAction({ action: 'send_input', pane_id: ui.selectedPaneId, text, keys: ['enter'] });
+    } else {
+      await postAction({ action: 'send_text', pane_id: ui.selectedPaneId, text });
+    }
+  };
+
+  // Create Workspace / Tab Sheet
+  function openCreateSheet(mode) {
+    ui.createMode = mode;
+    $('createSheetTitle').textContent = mode === 'workspace' ? '新建空间' : '在当前空间新建 Tab';
+    $('createLabelInput').value = '';
+    $('createCwdInput').value = '';
+    $('createSheet').classList.add('open');
+    setTimeout(() => $('createLabelInput').focus(), 100);
+  }
+  $('openNewWsBtn').onclick = () => openCreateSheet('workspace');
+  $('newTabBtn').onclick = () => openCreateSheet('tab');
+  $('closeCreateSheet').onclick = () => $('createSheet').classList.remove('open');
+  $('createSheet').onclick = (e) => { if (e.target.id === 'createSheet') $('createSheet').classList.remove('open'); };
+  $('confirmCreateBtn').onclick = async () => {
+    const label = $('createLabelInput').value.trim() || undefined;
+    const cwd = $('createCwdInput').value.trim() || undefined;
+    $('createSheet').classList.remove('open');
+    if (ui.createMode === 'workspace') {
+      const res = await postAction({ action: 'create_workspace', label, cwd, focus: true }, '空间已创建');
+      const ws = res?.workspace;
+      if (ws) openTabInMobile(ws.workspace_id, ws.active_tab_id);
+    } else {
+      const res = await postAction({ action: 'create_tab', workspace_id: ui.selectedWsId, label, cwd, focus: true }, 'Tab 已创建');
+      const tab = res?.tab;
+      if (tab) openTabInMobile(tab.workspace_id, tab.tab_id);
+    }
+  };
+
+  // More actions sheet
+  $('moreActionsBtn').onclick = () => $('moreSheet').classList.add('open');
+  $('closeMoreSheet').onclick = () => $('moreSheet').classList.remove('open');
+  $('moreSheet').onclick = (e) => { if (e.target.id === 'moreSheet') $('moreSheet').classList.remove('open'); };
+  $('moreSheet').querySelectorAll('[data-more]').forEach((btn) => {
+    btn.onclick = async () => {
+      $('moreSheet').classList.remove('open');
+      const act = btn.dataset.more;
+      if (!ui.selectedPaneId) return;
+      if (act === 'split-right') await postAction({ action: 'split_pane', pane_id: ui.selectedPaneId, direction: 'right' }, '已左右分屏');
+      else if (act === 'split-down') await postAction({ action: 'split_pane', pane_id: ui.selectedPaneId, direction: 'down' }, '已上下分屏');
+      else if (act === 'clear') await postAction({ action: 'clear_pane', pane_id: ui.selectedPaneId }, '已清屏');
+      else if (act === 'sync-ghostty') await postAction({ action: 'focus_pane', pane_id: ui.selectedPaneId }, '已同步焦点到 Ghostty');
+      else if (act === 'close-pane') {
+        if (confirm('确认关闭当前 Pane？')) await postAction({ action: 'close_pane', pane_id: ui.selectedPaneId }, 'Pane 已关闭');
+      } else if (act === 'close-tab') {
+        if (confirm('确认关闭当前 Tab？')) await postAction({ action: 'close_tab', tab_id: ui.selectedTabId }, 'Tab 已关闭');
+      }
+    };
+  });
+
+  // Service buttons
+  $('refreshServiceBtn').onclick = () => { fetchInfo(); showToast('已刷新状态'); };
+  $('copyTsIpBtn').onclick = () => {
+    const u = ui.info?.urls?.tailscale_ip;
+    if (!u) return showToast('未检测到 Tailscale IP');
+    navigator.clipboard?.writeText(u).then(() => showToast('已复制 Tailscale IP 地址')).catch(() => showToast(u));
+  };
+  $('copyTsDnsBtn').onclick = () => {
+    const u = ui.info?.urls?.tailscale_dns;
+    if (!u) return showToast('未检测到 MagicDNS');
+    navigator.clipboard?.writeText(u).then(() => showToast('已复制 MagicDNS 地址')).catch(() => showToast(u));
+  };
+
+  // Boot
+  fetchNodes().then(() => {
+    fetchInfo();
+    connectStream();
+  });
+})();
+</script>
+</body>
+</html>

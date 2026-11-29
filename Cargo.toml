@@ -1,21 +1,27 @@
+# Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 [package]
 name = "herdr"
 version = "0.9.5"
 edition = "2021"
 build = "build.rs"
-description = "terminal workspace manager for AI coding agents"
+description = "Loom — terminal workspace manager for AI coding agents with multi-agent mailbox and native Markdown reader (derived from Herdr)"
 license = "Apache-2.0"
-repository = "https://github.com/herdrdev/herdr"
-homepage = "https://herdr.dev"
+repository = "https://github.com/lldd108/loom"
+homepage = "https://github.com/lldd108/loom"
 keywords = ["terminal", "tui", "ai", "agents", "multiplexer"]
 categories = ["command-line-utilities"]
 include = [
     "src/**/*",
+    "build.rs",
     "assets/sounds/*",
     "docs/next/api/herdr-api.schema.json",
+    "skills/loom/SKILL.md",
     "skills/herdr/SKILL.md",
     "distribution/install.ps1",
+    "web-mobile/**/*",
     "README.md",
+    "README.zh-CN.md",
+    "NOTICE",
     "LICENSE",
     "Cargo.toml",
 ]
@@ -23,6 +29,10 @@ include = [
 [workspace]
 members = ["crates/ghostty-vt"]
 default-members = [".", "crates/ghostty-vt"]
+
+[[bin]]
+name = "loom"
+path = "src/main.rs"
 
 [dependencies]
 ghostty-vt = { path = "crates/ghostty-vt" }

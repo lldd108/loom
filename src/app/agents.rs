@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
@@ -102,7 +103,11 @@ impl App {
         };
 
         if let Some(name) = normalized_name.as_deref() {
-            let conflicts = self.agent_name_conflicts(name, &resolved.terminal_id);
+            let conflicts = self.agent_name_conflicts_in_workspace(
+                resolved.ws_idx,
+                name,
+                &resolved.terminal_id,
+            );
             if !conflicts.is_empty() {
                 return Err(AgentRenameError::DuplicateName {
                     name: name.to_string(),
@@ -162,16 +167,16 @@ impl App {
         }
         let persisted_agent_session =
             crate::agent_resume::persisted_session_from_launch_args(kind, &params.args);
-        let conflicts = self.agent_name_conflicts(&name, "");
+        let Some((ws_idx, pane_id)) = self.parse_current_public_pane_id(&params.pane_id) else {
+            return Err(AgentStartError::TargetNotFound(params.pane_id));
+        };
+        let conflicts = self.agent_name_conflicts_in_workspace(ws_idx, &name, "");
         if !conflicts.is_empty() {
             return Err(AgentStartError::DuplicateName {
                 name,
                 candidates: conflicts,
             });
         }
-        let Some((ws_idx, pane_id)) = self.parse_current_public_pane_id(&params.pane_id) else {
-            return Err(AgentStartError::TargetNotFound(params.pane_id));
-        };
         let terminal_id = self
             .state
             .workspaces
@@ -406,15 +411,19 @@ impl App {
         })
     }
 
-    fn agent_name_conflicts(
+    fn agent_name_conflicts_in_workspace(
         &self,
+        ws_idx: usize,
         name: &str,
         except_terminal_id: &str,
     ) -> Vec<crate::api::schema::AgentInfo> {
+        let target_workspace_id = self.public_workspace_id(ws_idx);
         self.collect_agent_infos()
             .into_iter()
             .filter(|agent| {
-                agent.name.as_deref() == Some(name) && agent.terminal_id != except_terminal_id
+                agent.workspace_id == target_workspace_id
+                    && agent.name.as_deref() == Some(name)
+                    && agent.terminal_id != except_terminal_id
             })
             .collect()
     }

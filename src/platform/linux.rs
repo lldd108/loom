@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::{
     collections::{HashSet, VecDeque},
     io::{Read, Write},
@@ -884,6 +885,17 @@ pub fn open_url(url: &str) -> std::io::Result<Option<std::process::Child>> {
         .stderr(Stdio::null())
         .spawn()
         .map(Some)
+}
+
+pub fn open_markdown_reader(_request: &super::MarkdownReaderRequest) -> bool {
+    false
+}
+
+pub fn stop_markdown_reader() {}
+
+pub fn run_markdown_reader_process(_args: &[String]) -> std::io::Result<i32> {
+    eprintln!("native markdown reader is only supported on macOS");
+    Ok(1)
 }
 
 pub fn read_clipboard_image() -> Option<ClipboardImage> {

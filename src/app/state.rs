@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use crate::config::{Keybinds, NewTerminalCwdConfig, SoundConfig, ToastConfig};
 use crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::layout::Rect;
@@ -95,15 +96,15 @@ impl Palette {
         Self {
             accent_fg: None,
             accent: Color::Rgb(137, 180, 250), // blue
-            panel_bg: Color::Rgb(24, 24, 37),
-            sidebar_bg: Color::Reset,
-            active_row_bg: Color::Rgb(30, 30, 46),
-            selection_bg: Color::Rgb(49, 50, 68),
-            surface0: Color::Rgb(49, 50, 68),
-            surface1: Color::Rgb(69, 71, 90),
-            surface_dim: Color::Rgb(30, 30, 46),
-            overlay0: Color::Rgb(108, 112, 134),
-            overlay1: Color::Rgb(127, 132, 156),
+            panel_bg: Color::Rgb(26, 27, 40),
+            sidebar_bg: Color::Rgb(21, 22, 33),
+            active_row_bg: Color::Rgb(35, 39, 57),
+            selection_bg: Color::Rgb(47, 51, 74),
+            surface0: Color::Rgb(42, 45, 64),
+            surface1: Color::Rgb(62, 66, 90),
+            surface_dim: Color::Rgb(40, 43, 60),
+            overlay0: Color::Rgb(112, 118, 144),
+            overlay1: Color::Rgb(148, 154, 180),
             text: Color::Rgb(205, 214, 244),
             subtext0: Color::Rgb(166, 173, 200),
             mauve: Color::Rgb(203, 166, 247),
@@ -122,12 +123,12 @@ impl Palette {
             accent_fg: None,
             accent: Color::Rgb(30, 102, 245),
             panel_bg: Color::Rgb(239, 241, 245),
-            sidebar_bg: Color::Reset,
-            active_row_bg: Color::Rgb(230, 233, 239),
+            sidebar_bg: Color::Rgb(233, 236, 243),
+            active_row_bg: Color::Rgb(219, 224, 236),
             selection_bg: Color::Rgb(189, 208, 245),
             surface0: Color::Rgb(204, 208, 218),
             surface1: Color::Rgb(188, 192, 204),
-            surface_dim: Color::Rgb(230, 233, 239),
+            surface_dim: Color::Rgb(210, 214, 226),
             overlay0: Color::Rgb(156, 160, 176),
             overlay1: Color::Rgb(140, 143, 161),
             text: Color::Rgb(76, 79, 105),
@@ -997,6 +998,8 @@ pub struct AppState {
     /// Terminal runtimes that should be shut down by the app/runtime layer
     /// after state has detached their terminal metadata.
     pub(crate) terminal_runtime_shutdowns: Vec<crate::terminal::TerminalId>,
+    /// Server-owned inter-agent mailbox and idle-safe wake queue.
+    pub(crate) mailbox: crate::app::mailbox::AgentMailbox,
 }
 
 impl AppState {
@@ -1229,6 +1232,7 @@ impl AppState {
             host_cell_size: crate::kitty_graphics::HostCellSize::default(),
             session_dirty: false,
             terminal_runtime_shutdowns: Vec::new(),
+            mailbox: crate::app::mailbox::AgentMailbox::new(),
         }
     }
 

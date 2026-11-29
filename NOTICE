@@ -1,0 +1,17 @@
+Loom
+Copyright (c) 2026 Loom Contributors
+
+This project is a derivative work based on Herdr:
+  https://github.com/herdrdev/herdr
+  Licensed under the Apache License, Version 2.0 (baseline commit e8d7d97).
+
+Major modifications made in Loom include:
+- Multi-agent server-owned mailbox, CLI (`loom msg`), and sidebar/overlay task views.
+- Embedded native macOS Markdown reader (`loom preview`, `Ctrl+B m`, `Ctrl+Click` on `.md` paths).
+- Unified macOS launchd service management CLI (`loom start/stop/restart/logs/service`).
+- Optional loopback-first local Web companion (`web-mobile/`).
+- Loom multi-agent handoff skill (`skills/loom/SKILL.md`).
+
+Third-party vendored components retain their original licenses, including:
+- `vendor/libghostty-vt/LICENSE`
+- `vendor/portable-pty/LICENSE.md`

@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::*;
 
 fn restore_mode_bar(
@@ -642,8 +643,11 @@ impl ClientShellState {
         if let Some(bar) = mode_bar {
             occlusion.cover(bar);
         }
-        if let Some(overlay) = self.overlay.as_ref() {
+        if let Some(overlay) = self.overlay.as_mut() {
             let mut composed = frame.to_ratatui_buffer()?;
+            if let ClientShellOverlay::MarkdownPreview(preview) = overlay {
+                preview.prepare_cache(composed.area, &self.config.palette);
+            }
             let cursor = if let ClientShellOverlay::ContextMenu(menu) = overlay {
                 let rendered =
                     render::render_context_menu(&mut composed, menu, &self.config.palette)?;
@@ -697,6 +701,12 @@ impl ClientShellState {
                 self.hits.release_notes_scrollbar = rendered.release_notes_scrollbar;
                 self.hits.release_notes_scroll_metrics = rendered.release_notes_scroll_metrics;
                 self.hits.release_notes_max_scroll = rendered.release_notes_max_scroll;
+                self.hits.loom_popup = rendered.loom_popup;
+                self.hits.loom_close = rendered.loom_close;
+                self.hits.loom_rows = rendered.loom_rows;
+                self.hits.loom_scrollbar = rendered.loom_scrollbar;
+                self.hits.loom_scroll_metrics = rendered.loom_scroll_metrics;
+                self.hits.loom_max_scroll = rendered.loom_max_scroll;
                 rendered.cursor
             };
             frame.replace_from_ratatui_buffer_preserving_effects(&composed, cursor);
@@ -713,6 +723,9 @@ impl ClientShellState {
             notes.scroll = notes
                 .scroll
                 .min(u16::try_from(self.hits.release_notes_max_scroll).unwrap_or(u16::MAX));
+        }
+        if let Some(ClientShellOverlay::MarkdownPreview(preview)) = self.overlay.as_mut() {
+            preview.scroll = preview.scroll.min(self.hits.loom_max_scroll);
         }
         if self.endpoint_status(&self.active_endpoint_id) != Some(ClientEndpointStatus::Online) {
             frame.cursor = None;

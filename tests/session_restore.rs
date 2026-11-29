@@ -1,6 +1,7 @@
 //! Session restore must not wait for optional repository metadata.
 #![cfg(unix)]
 
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 pub mod support;
 
 use std::fs;
@@ -127,7 +128,7 @@ fn server_restores_while_git_metadata_is_blocked() {
         fs::write(data_dir.join("config.toml"),
             "onboarding = false\n[terminal]\ndefault_shell = \"/bin/sh\"\n[ui.sidebar.spaces]\nrows = [[\"workspace\"]]\n").unwrap();
         support::register_runtime_dir(&runtime_dir);
-        let child = Command::new(env!("CARGO_BIN_EXE_herdr"))
+        let child = Command::new(env!("CARGO_BIN_EXE_loom"))
             .arg("server")
             .env("XDG_CONFIG_HOME", &config_home)
             .env("XDG_RUNTIME_DIR", &runtime_dir)

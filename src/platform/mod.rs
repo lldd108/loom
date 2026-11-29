@@ -3,6 +3,7 @@
 //! Centralizes OS-dependent behavior behind a clean boundary so core
 //! modules don't scatter `#[cfg]` branches through product logic.
 
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 #[cfg(unix)]
 pub(crate) mod ssh_agent;
 
@@ -573,6 +574,20 @@ pub(crate) fn begin_cli_output() {}
 
 #[cfg(not(unix))]
 pub(crate) fn end_cli_output() {}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct MarkdownReaderRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub root_dir: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subtitle: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub markdown: Option<String>,
+}
 
 #[cfg(target_os = "linux")]
 mod linux;

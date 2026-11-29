@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::time::{Duration, Instant};
 
 mod agent_view;
@@ -5,6 +6,7 @@ mod agents;
 mod env;
 mod integrations;
 mod layouts;
+mod messages;
 mod panes;
 pub(crate) mod plugins;
 pub(super) mod responses;
@@ -1142,6 +1144,13 @@ impl App {
             Method::AgentExplain(target) => return self.handle_agent_explain(request.id, target),
             Method::AgentSendKeys(params) => {
                 return self.handle_agent_send_keys(request.id, params);
+            }
+            Method::MessageSend(params) => return self.handle_message_send(request.id, params),
+            Method::MessageReply(params) => return self.handle_message_reply(request.id, params),
+            Method::MessageInbox(params) => return self.handle_message_inbox(request.id, params),
+            Method::MessageRead(params) => return self.handle_message_read(request.id, params),
+            Method::MessageHistory(params) => {
+                return self.handle_message_history(request.id, params);
             }
             Method::PaneSplit(params) => return self.handle_pane_split(request.id, params),
             Method::PaneSwap(params) => return self.handle_pane_swap(request.id, params),

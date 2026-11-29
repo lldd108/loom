@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::*;
 use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 
@@ -511,7 +512,7 @@ impl ClientShellState {
     fn workspace_drop_target_at(&self, point: (u16, u16)) -> Option<(Option<String>, u16)> {
         if self.hits.workspace_body.height == 0
             || point.1 < self.hits.workspace_body.y.saturating_sub(1)
-            || point.1 >= self.hits.new_workspace.y
+            || point.1 > self.hits.workspace_body.bottom()
             || self.hits.workspaces.iter().any(|hit| {
                 hit.endpoint_id != self.active_endpoint_id && super::contains(hit.rect, point)
             })
@@ -573,7 +574,7 @@ impl ClientShellState {
                     .map(|workspace| workspace.workspace_id.clone())
             });
             let row = last_hit.rect.bottom();
-            if row < self.hits.new_workspace.y {
+            if row <= self.hits.workspace_body.bottom() {
                 slots.push((before, row));
             }
         }
@@ -766,6 +767,9 @@ impl ClientShellState {
                 }
                 _ => {}
             }
+            return;
+        }
+        if self.route_loom_overlay_mouse(mouse, outcome) {
             return;
         }
         if matches!(self.overlay, Some(ClientShellOverlay::ReleaseNotes(_))) {
@@ -975,6 +979,10 @@ impl ClientShellState {
                     .map(|pane| pane.content_revision);
                 self.last_pane_click = None;
                 let pane_id = hit.pane_id.clone();
+                if self.try_open_md_path_at_pane_click(&pane_id, col, viewport_row, outcome) {
+                    self.url_click_consumes_until_up = false;
+                    return;
+                }
                 self.push_endpoint_method_with_kind(
                     crate::api::schema::Method::PaneLinkActivate(
                         crate::api::schema::PaneLinkActivateParams {
@@ -2020,6 +2028,10 @@ impl ClientShellState {
                             }
                         }
                     }
+                    return;
+                }
+                if super::contains(self.hits.agent_tasks_button, point) {
+                    self.open_tasks_overlay(outcome);
                     return;
                 }
                 if super::contains(self.hits.agent_sort_toggle, point) {

@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 mod tokens;
 
 use ratatui::{
@@ -27,6 +28,14 @@ pub(crate) struct AgentPanelEntry {
     pub tokens: std::collections::HashMap<String, String>,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct ExpandedSidebarLayout {
+    pub(crate) brand_bar: Rect,
+    pub(crate) workspace_area: Rect,
+    pub(crate) detail_area: Rect,
+    pub(crate) footer_bar: Rect,
+}
+
 fn sidebar_section_heights(total_height: u16, split_ratio: f32) -> (u16, u16) {
     if total_height == 0 {
         return (0, 0);
@@ -47,32 +56,62 @@ fn sidebar_section_heights(total_height: u16, split_ratio: f32) -> (u16, u16) {
     )
 }
 
-pub(crate) fn expanded_sidebar_sections(area: Rect, split_ratio: f32) -> (Rect, Rect) {
+pub(crate) fn expanded_sidebar_layout(area: Rect, split_ratio: f32) -> ExpandedSidebarLayout {
     let content = Rect::new(area.x, area.y, area.width.saturating_sub(1), area.height);
     if content.is_empty() {
-        return (Rect::default(), Rect::default());
+        return ExpandedSidebarLayout::default();
     }
 
-    let (workspace_height, detail_height) = sidebar_section_heights(content.height, split_ratio);
-    (
-        Rect::new(content.x, content.y, content.width, workspace_height),
-        Rect::new(
-            content.x,
-            content.y + workspace_height,
-            content.width,
-            detail_height,
-        ),
-    )
+    let brand_height = if content.height >= 12 { 2 } else { 0 };
+    let footer_height = if content.height >= 10 {
+        2
+    } else if content.height >= 4 {
+        1
+    } else {
+        0
+    };
+
+    let brand_bar = Rect::new(content.x, content.y, content.width, brand_height);
+    let middle_y = content.y.saturating_add(brand_height);
+    let middle_height = content
+        .height
+        .saturating_sub(brand_height)
+        .saturating_sub(footer_height);
+
+    let (workspace_height, detail_height) = sidebar_section_heights(middle_height, split_ratio);
+    let workspace_area = Rect::new(content.x, middle_y, content.width, workspace_height);
+    let detail_area = Rect::new(
+        content.x,
+        middle_y.saturating_add(workspace_height),
+        content.width,
+        detail_height,
+    );
+    let footer_bar = Rect::new(
+        content.x,
+        content.bottom().saturating_sub(footer_height),
+        content.width,
+        footer_height,
+    );
+
+    ExpandedSidebarLayout {
+        brand_bar,
+        workspace_area,
+        detail_area,
+        footer_bar,
+    }
 }
 
 pub(crate) fn sidebar_section_divider_rect(area: Rect, split_ratio: f32) -> Rect {
-    let content = Rect::new(area.x, area.y, area.width.saturating_sub(1), area.height);
-    if content.width == 0 || content.height < 6 {
+    let layout = expanded_sidebar_layout(area, split_ratio);
+    if layout.detail_area.width == 0 || layout.detail_area.height == 0 {
         return Rect::default();
     }
-
-    let (workspace_height, _) = sidebar_section_heights(content.height, split_ratio);
-    Rect::new(content.x, content.y + workspace_height, content.width, 1)
+    Rect::new(
+        layout.detail_area.x,
+        layout.detail_area.y,
+        layout.detail_area.width,
+        1,
+    )
 }
 
 pub(crate) fn agent_panel_entries_from(

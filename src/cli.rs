@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
@@ -24,6 +25,7 @@ mod api;
 mod completion;
 mod integration;
 mod machine;
+pub(crate) mod msg;
 pub(crate) mod notification;
 pub(crate) mod pane;
 pub(crate) mod plugin;
@@ -31,6 +33,7 @@ pub(crate) mod projection;
 mod protocol_guard;
 mod server;
 mod server_not_running;
+pub(crate) mod service;
 mod spec;
 mod status;
 pub(crate) mod tab;
@@ -41,16 +44,11 @@ pub(crate) mod workspace_bindings;
 pub(crate) mod worktree;
 
 const TERMINAL_SESSION_OBSERVE_USAGE: &str =
-    "usage: herdr terminal session observe <target> [--cols N] [--rows N]";
+    "usage: loom terminal session observe <target> [--cols N] [--rows N]";
 const TERMINAL_SESSION_CONTROL_USAGE: &str =
-    "usage: herdr terminal session control <target> [--takeover] [--cols N] [--rows N]";
-pub(crate) const AGENT_HELP_FOOTER: &str = concat!(
-    "Are you an AI? Use these resources ONLY IF your task specifically asks you to:\n",
-    "  Control Herdr panes, agents, or workspaces:\n",
-    "    SKIP if a Herdr skill is already in your context. Otherwise run: herdr --skill\n",
-    "  Help a human understand or set up Herdr, or debug a problem with it:\n",
-    "    read the source and docs: https://github.com/herdrdev/herdr",
-);
+    "usage: loom terminal session control <target> [--takeover] [--cols N] [--rows N]";
+pub(crate) const AGENT_HELP_FOOTER: &str =
+    "Run `loom --help` for full command usage or `loom service --help` for service management.";
 
 pub(crate) fn parse_token_assignment(raw: &str) -> Result<(String, Option<String>), String> {
     let Some((key, value)) = raw.split_once('=') else {
@@ -112,6 +110,11 @@ pub fn maybe_run(args: &[String]) -> std::io::Result<CommandOutcome> {
     }
 
     let exit_code = match command {
+        "start" => service::run_start_command(&args[2..])?,
+        "stop" => service::run_stop_command(&args[2..])?,
+        "restart" => service::run_restart_command(&args[2..])?,
+        "logs" => service::run_logs_command(&args[2..])?,
+        "service" => service::run_service_command(&args[2..])?,
         "server" => {
             let Some(exit_code) = server::run_server_command(&args[2..])? else {
                 return Ok(CommandOutcome::NotCli);
@@ -129,11 +132,14 @@ pub fn maybe_run(args: &[String]) -> std::io::Result<CommandOutcome> {
         "tab" => tab::run_tab_command(&args[2..])?,
         "notification" => notification::run_notification_command(&args[2..])?,
         "agent" => agent::run_agent_command(&args[2..])?,
+        "msg" => msg::run_msg_command(&args[2..])?,
         "terminal" => run_terminal_command(&args[2..])?,
         "pane" => pane::run_pane_command(&args[2..])?,
         "plugin" => plugin::run_plugin_command(&args[2..])?,
         "integration" => integration::run_integration_command(&args[2..])?,
         "session" => run_session_command(&args[2..])?,
+        "preview" => run_preview_command(&args[2..])?,
+        "__reader" => crate::platform::run_markdown_reader_process(&args[2..])?,
         _ => return Ok(CommandOutcome::NotCli),
     };
 
@@ -148,10 +154,76 @@ fn api_group(name: &str) -> Option<clap::Command> {
         "tab" => tab::command(),
         "notification" => notification::command(),
         "agent" => agent::command(),
+        "msg" => msg::command(),
         "pane" => pane::command(),
         "plugin" => plugin::command(),
         _ => return None,
     })
+}
+
+fn run_preview_command(args: &[String]) -> std::io::Result<i32> {
+    if args.is_empty() || matches!(args[0].as_str(), "-h" | "--help" | "help") {
+        eprintln!("usage: loom preview <markdown-file> [--root <dir>]");
+        return Ok(if args.is_empty() { 2 } else { 0 });
+    }
+    let mut file_arg: Option<String> = None;
+    let mut root_arg: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--root" => {
+                root_arg = args.get(i + 1).cloned();
+                i += 2;
+            }
+            other if !other.starts_with('-') && file_arg.is_none() => {
+                file_arg = Some(other.to_owned());
+                i += 1;
+            }
+            other => {
+                eprintln!("unknown option: {other}");
+                eprintln!("usage: loom preview <markdown-file> [--root <dir>]");
+                return Ok(2);
+            }
+        }
+    }
+    let Some(file_str) = file_arg else {
+        eprintln!("usage: loom preview <markdown-file> [--root <dir>]");
+        return Ok(2);
+    };
+    let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    let raw = std::path::PathBuf::from(&file_str);
+    let abs = if raw.is_absolute() {
+        raw
+    } else {
+        cwd.join(raw)
+    };
+    if !abs.is_file() {
+        eprintln!("file not found: {}", abs.display());
+        return Ok(1);
+    }
+    let root = root_arg
+        .map(|r| {
+            let p = std::path::PathBuf::from(r);
+            if p.is_absolute() {
+                p
+            } else {
+                cwd.join(p)
+            }
+        })
+        .unwrap_or(cwd);
+    let req = crate::platform::MarkdownReaderRequest {
+        path: Some(abs.display().to_string()),
+        root_dir: Some(root.display().to_string()),
+        title: None,
+        subtitle: None,
+        markdown: None,
+    };
+    if crate::platform::open_markdown_reader(&req) {
+        Ok(0)
+    } else {
+        eprintln!("native markdown preview is unavailable in this environment");
+        Ok(1)
+    }
 }
 
 fn run_channel_command(args: &[String]) -> std::io::Result<i32> {

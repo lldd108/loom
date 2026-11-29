@@ -1,56 +1,49 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ClientGlobalMenuAction {
     Binding(crate::input::KeybindAction),
     WhatsNew,
+    Tasks,
+    MarkdownPicker,
 }
 
 pub(super) fn global_menu_attention(snapshot: &ClientShellSnapshot) -> bool {
-    snapshot.update_available.is_some() || snapshot.integration_updates_available
+    snapshot.integration_updates_available
 }
 
 pub(super) fn global_menu_item_has_badge(
     snapshot: &ClientShellSnapshot,
     action: ClientGlobalMenuAction,
 ) -> bool {
-    (action == ClientGlobalMenuAction::WhatsNew && snapshot.update_available.is_some())
-        || (action == ClientGlobalMenuAction::Binding(crate::input::KeybindAction::Settings)
-            && snapshot.integration_updates_available)
+    action == ClientGlobalMenuAction::Binding(crate::input::KeybindAction::Settings)
+        && snapshot.integration_updates_available
 }
 
 pub(super) fn global_menu_items(
-    snapshot: &ClientShellSnapshot,
+    _snapshot: &ClientShellSnapshot,
 ) -> Vec<(&'static str, ClientGlobalMenuAction)> {
-    let mut items = vec![
+    vec![
+        ("任务总览 (t)", ClientGlobalMenuAction::Tasks),
+        ("预览 MD (m)", ClientGlobalMenuAction::MarkdownPicker),
         (
-            "settings",
+            "设置",
             ClientGlobalMenuAction::Binding(crate::input::KeybindAction::Settings),
         ),
         (
-            "keybinds",
+            "快捷键",
             ClientGlobalMenuAction::Binding(crate::input::KeybindAction::Help),
         ),
         (
-            "reload config",
+            "重载配置",
             ClientGlobalMenuAction::Binding(crate::input::KeybindAction::ReloadConfig),
         ),
-    ];
-    if snapshot.update_available.is_some() || snapshot.latest_release_notes_available {
-        items.push((
-            if snapshot.update_available.is_some() {
-                "update ready"
-            } else {
-                "what's new"
-            },
-            ClientGlobalMenuAction::WhatsNew,
-        ));
-    }
-    items.push((
-        "detach",
-        ClientGlobalMenuAction::Binding(crate::input::KeybindAction::Detach),
-    ));
-    items
+        (
+            "脱离会话",
+            ClientGlobalMenuAction::Binding(crate::input::KeybindAction::Detach),
+        ),
+    ]
 }
 
 impl ClientShellState {
@@ -104,6 +97,8 @@ impl ClientShellState {
                 self.record_binding(crate::input::KeybindMatch::Action(binding), outcome)
             }
             ClientGlobalMenuAction::WhatsNew => self.open_release_notes(),
+            ClientGlobalMenuAction::Tasks => self.open_tasks_overlay(outcome),
+            ClientGlobalMenuAction::MarkdownPicker => self.open_markdown_picker(outcome),
         }
         outcome.repaint = true;
     }

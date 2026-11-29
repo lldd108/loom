@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::*;
 
 #[test]
@@ -67,6 +68,51 @@ fn selection_release_copies_latest_position_before_deferred_paint() {
     ));
     state.compose(106, 20).expect("release frame");
     assert!(state.selection_repaint_deadline.is_none());
+}
+
+#[test]
+fn ctrl_click_markdown_preview_releases_mouse_for_next_selection() {
+    let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+    let mut snapshot = snapshot();
+    snapshot.panes[0].foreground_cwd = Some(env!("CARGO_MANIFEST_DIR").into());
+    state.set_snapshot(Box::new(snapshot));
+    let mut surface = surface();
+    let buffer = Buffer::with_lines(["README.md", ""]);
+    surface.frame = FrameData::from_ratatui_buffer_with_hyperlinks(&buffer, None, &[]);
+    surface.panes[0].rect.width = buffer.area.width;
+    surface.panes[0].inner_rect.width = buffer.area.width;
+    state.set_pane_surface(surface);
+    state.compose(106, 20).expect("pane frame");
+    let pane = state.hits.panes[0].inner_rect;
+    let mut mouse = MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: pane.x,
+        row: pane.y,
+        modifiers: KeyModifiers::CONTROL,
+    };
+    state.handle_raw_events(vec![RawInputEvent::Mouse(mouse)]);
+    assert!(matches!(
+        state.overlay,
+        Some(ClientShellOverlay::MarkdownPreview(_))
+    ));
+    state.compose(106, 20).expect("preview frame");
+    mouse.kind = MouseEventKind::Up(MouseButton::Left);
+    state.handle_raw_events(vec![RawInputEvent::Mouse(mouse)]);
+    assert!(!state.url_click_consumes_until_up);
+
+    mouse.kind = MouseEventKind::Down(MouseButton::Left);
+    mouse.modifiers = KeyModifiers::empty();
+    mouse.column = state.hits.loom_close.x;
+    mouse.row = state.hits.loom_close.y;
+    state.handle_raw_events(vec![RawInputEvent::Mouse(mouse)]);
+    assert!(state.overlay.is_none());
+    mouse.kind = MouseEventKind::Up(MouseButton::Left);
+    state.handle_raw_events(vec![RawInputEvent::Mouse(mouse)]);
+    mouse.kind = MouseEventKind::Down(MouseButton::Left);
+    mouse.column = pane.x;
+    mouse.row = pane.y;
+    state.handle_raw_events(vec![RawInputEvent::Mouse(mouse)]);
+    assert!(state.selection.is_some());
 }
 
 #[test]

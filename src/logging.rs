@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -8,6 +9,7 @@ use tracing_subscriber::EnvFilter;
 
 const DEFAULT_MAX_LOG_BYTES: u64 = 5 * 1024 * 1024;
 const DEFAULT_RETAINED_LOG_FILES: usize = 0;
+const DEFAULT_LOG_FILTER: &str = "loom=info,herdr=info";
 
 pub(crate) fn init_file_logging(file_name: &str) {
     let Ok(make_writer) = RotatingFileMakeWriter::new(
@@ -20,7 +22,7 @@ pub(crate) fn init_file_logging(file_name: &str) {
     };
 
     let filter =
-        EnvFilter::try_from_env("HERDR_LOG").unwrap_or_else(|_| EnvFilter::new("herdr=info"));
+        EnvFilter::try_from_env("HERDR_LOG").unwrap_or_else(|_| EnvFilter::new(DEFAULT_LOG_FILTER));
 
     let _ = tracing_subscriber::fmt()
         .with_env_filter(filter)
@@ -571,6 +573,27 @@ mod tests {
                 .as_nanos()
         );
         std::env::temp_dir().join(unique).join("herdr.log")
+    }
+
+    #[test]
+    fn default_filter_records_startup_and_legacy_target() {
+        let path = temp_log_path("filter");
+        let dir = path.parent().unwrap();
+        let writer = RotatingFileMakeWriter::new(dir.into(), "herdr.log", 4096, 0).unwrap();
+        let subscriber = tracing_subscriber::fmt()
+            .with_env_filter(EnvFilter::new(DEFAULT_LOG_FILTER))
+            .with_writer(writer)
+            .finish();
+        tracing::subscriber::with_default(subscriber, || {
+            startup("test");
+            tracing::info!(target: "herdr::test", "legacy target");
+            tracing::debug!(target: "loom::test", "debug target");
+        });
+        let logged = fs::read_to_string(&path).unwrap();
+        assert!(logged.contains("herdr starting"));
+        assert!(logged.contains("legacy target"));
+        assert!(!logged.contains("debug target"));
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

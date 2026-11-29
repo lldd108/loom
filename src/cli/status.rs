@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use serde::Serialize;
 
 use crate::api;
@@ -35,10 +36,10 @@ fn parse_status_args(args: &[String]) -> Option<(StatusScope, bool)> {
         None => Some((StatusScope::Full, false)),
         Some("--json") if args.len() == 1 => Some((StatusScope::Full, true)),
         Some("server") => {
-            parse_status_scope_args(args, StatusScope::Server, "herdr status server [--json]")
+            parse_status_scope_args(args, StatusScope::Server, "loom status server [--json]")
         }
         Some("client") => {
-            parse_status_scope_args(args, StatusScope::Client, "herdr status client [--json]")
+            parse_status_scope_args(args, StatusScope::Client, "loom status client [--json]")
         }
         Some("help" | "--help" | "-h") => {
             if args.len() > 1 {
@@ -112,8 +113,32 @@ fn print_full_status(json: bool) -> std::io::Result<i32> {
         "  server_binary_stale: {}",
         server_binary_stale_label(&server)
     );
+    #[cfg(target_os = "macos")]
+    {
+        let (svc_server, svc_web, mobile_url) = super::service::query_macos_services();
+        println!();
+        println!("service:");
+        print_macos_service_entry(&svc_server);
+        print_macos_service_entry(&svc_web);
+        if let Some(url) = mobile_url {
+            println!("  mobile_url: {url}");
+        }
+    }
 
     Ok(0)
+}
+
+#[cfg(target_os = "macos")]
+fn print_macos_service_entry(unit: &super::service::LaunchdUnitStatus) {
+    if !unit.loaded {
+        println!("  {}: stopped", unit.label);
+        return;
+    }
+    let state = unit.state.as_deref().unwrap_or("loaded");
+    match unit.pid {
+        Some(pid) => println!("  {}: {state} (pid {pid})", unit.label),
+        None => println!("  {}: {state}", unit.label),
+    }
 }
 
 fn print_server_status(json: bool) -> std::io::Result<i32> {
@@ -401,10 +426,10 @@ fn current_exe_label() -> String {
 }
 
 fn print_status_help() {
-    eprintln!("herdr status commands:");
-    eprintln!("  herdr status [--json]         show local client and running server status");
-    eprintln!("  herdr status server [--json]  show running server status");
-    eprintln!("  herdr status client [--json]  show local client binary status");
+    eprintln!("loom status commands:");
+    eprintln!("  loom status [--json]         show local client, server, and service status");
+    eprintln!("  loom status server [--json]  show running server status");
+    eprintln!("  loom status client [--json]  show local client binary status");
 }
 
 #[cfg(test)]

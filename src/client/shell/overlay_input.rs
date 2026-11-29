@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::*;
 
 impl ClientShellState {
@@ -472,7 +473,7 @@ impl ClientShellState {
                 }
                 true
             }
-            _ => false,
+            _ => self.route_loom_overlay_text(text),
         }
     }
 
@@ -482,6 +483,10 @@ impl ClientShellState {
         outcome: &mut ClientShellInput,
     ) {
         use crossterm::event::KeyModifiers;
+
+        if self.route_loom_overlay_key(key, outcome) {
+            return;
+        }
 
         if matches!(self.overlay, Some(ClientShellOverlay::Onboarding)) {
             if matches!(

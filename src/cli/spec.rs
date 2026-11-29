@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::io::Write;
 
 use clap::{Arg, ArgAction, Command, ValueHint};
@@ -6,20 +7,20 @@ mod completion;
 mod machine;
 
 pub(super) fn command() -> Command {
-    let command = Command::new("herdr")
+    let command = Command::new("loom")
         .about("terminal workspace manager for AI coding agents")
         .disable_help_flag(true)
         .disable_version_flag(true)
         .arg(help_flag())
         .arg(option("session", "NAME").help("Use or create a named persistent session"))
         .arg(option("machine", "LABEL-OR-ID").help("Run an API command on a saved SSH machine"))
-        .arg(option("remote", "TARGET").help("Attach through SSH to a remote Herdr server"))
+        .arg(option("remote", "TARGET").help("Attach through SSH to a remote Loom server"))
         .arg(
             option("remote-keybindings", "MODE")
                 .value_parser(["local", "server"])
                 .help("Choose local or server keybindings for remote attach"),
         )
-        .arg(flag("handoff").help("Opt into live handoff for update or remote attach"))
+        .arg(flag("handoff").help("Opt into live handoff for remote attach"))
         .arg(flag("default-config").help("Print default configuration and exit"))
         .arg(flag("skill").help("Print the agent skill file and exit"))
         .arg(
@@ -29,6 +30,11 @@ pub(super) fn command() -> Command {
                 .action(ArgAction::SetTrue)
                 .help("Print version and exit"),
         )
+        .subcommand(Command::new("start").about("Start background Loom service(s)"))
+        .subcommand(Command::new("stop").about("Stop background Loom service(s)"))
+        .subcommand(Command::new("restart").about("Restart background Loom service(s)"))
+        .subcommand(Command::new("logs").about("View or follow Loom service logs"))
+        .subcommand(Command::new("service").about("Manage Loom launchd background services"))
         .subcommand(completion::command())
         .subcommand(update_command())
         .subcommand(status_command())
@@ -42,6 +48,7 @@ pub(super) fn command() -> Command {
         .subcommand(tab_command())
         .subcommand(notification_command())
         .subcommand(agent_command())
+        .subcommand(msg_command())
         .subcommand(pane_command())
         .subcommand(terminal_command())
         .subcommand(session_command())
@@ -92,7 +99,7 @@ fn write_requested_help(
     let mut root = command();
     root.build();
     let mut selected = &mut root;
-    let mut path = vec!["herdr".to_string()];
+    let mut path = vec!["loom".to_string()];
     for segment in &args[1..help_index] {
         if selected.find_subcommand(segment).is_none() {
             break;
@@ -214,6 +221,10 @@ fn notification_command() -> Command {
 
 fn agent_command() -> Command {
     super::agent::command()
+}
+
+fn msg_command() -> Command {
+    super::msg::command()
 }
 
 fn pane_command() -> Command {

@@ -6,6 +6,7 @@
 //! Uses `curl` as a subprocess for HTTP — no additional Rust HTTP dependencies.
 //! JSON parsing uses serde_json (already in deps for persistence).
 
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
@@ -1155,6 +1156,8 @@ pub(crate) struct SelfUpdateOptions {
     pub(crate) live_handoff: bool,
 }
 
+// Kept for upstream update argument parser tests while Loom handles `loom update` locally.
+#[allow(dead_code)]
 pub(crate) fn parse_self_update_args(args: &[String]) -> Result<SelfUpdateOptions, String> {
     let mut options = SelfUpdateOptions::default();
     for arg in args {

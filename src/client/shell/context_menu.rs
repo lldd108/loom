@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::*;
 
 impl ClientContextMenuOverlay {
@@ -69,7 +70,7 @@ impl ClientContextMenuOverlay {
                     item("Zoom", Action::Zoom),
                     item(
                         if *right_click_passthrough {
-                            "Use Herdr right-click menu"
+                            "Use Loom right-click menu"
                         } else {
                             "Send right-clicks to pane"
                         },

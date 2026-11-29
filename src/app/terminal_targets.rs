@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::{api_helpers::pane_agent_status, App};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,11 +76,94 @@ impl App {
         &self,
         target: &str,
     ) -> Result<TerminalTarget, TerminalTargetError> {
+        self.resolve_agent_target_with_context(target, None)
+    }
+
+    pub(crate) fn resolve_workspace_selector(&self, selector: &str) -> Option<usize> {
+        if let Some(ws_idx) = self.parse_workspace_id(selector) {
+            return Some(ws_idx);
+        }
+        let exact: Vec<usize> = self
+            .state
+            .workspaces
+            .iter()
+            .enumerate()
+            .filter_map(|(ws_idx, ws)| {
+                let label = ws.display_name_from(&self.state.terminals, &self.terminal_runtimes);
+                (label == selector).then_some(ws_idx)
+            })
+            .collect();
+        if exact.len() == 1 {
+            return exact.into_iter().next();
+        }
+        let lowered = selector.to_ascii_lowercase();
+        let ci: Vec<usize> = self
+            .state
+            .workspaces
+            .iter()
+            .enumerate()
+            .filter_map(|(ws_idx, ws)| {
+                let label = ws.display_name_from(&self.state.terminals, &self.terminal_runtimes);
+                (label.to_ascii_lowercase() == lowered).then_some(ws_idx)
+            })
+            .collect();
+        (ci.len() == 1).then(|| ci[0])
+    }
+
+    pub(crate) fn resolve_agent_target_with_context(
+        &self,
+        target: &str,
+        caller_workspace_id: Option<&str>,
+    ) -> Result<TerminalTarget, TerminalTargetError> {
         if let Some((ws_idx, pane_id)) = self.parse_current_public_pane_id(target) {
             if let Some(resolved) = self
                 .terminal_target_for_pane(ws_idx, pane_id)
                 .filter(|resolved| self.target_is_agent(resolved))
             {
+                return Ok(resolved);
+            }
+        }
+
+        if let Some((space_part, name_part)) = target.split_once('/') {
+            if let Some(ws_idx) = self.resolve_workspace_selector(space_part) {
+                let scoped_matches: Vec<_> = self
+                    .terminal_targets()
+                    .into_iter()
+                    .filter(|candidate| {
+                        candidate.ws_idx == ws_idx
+                            && self
+                                .state
+                                .terminals
+                                .get(candidate.terminal_id.as_str())
+                                .is_some_and(|terminal| {
+                                    terminal.agent_name.as_deref() == Some(name_part)
+                                })
+                    })
+                    .collect();
+                if let Some(resolved) = self.single_terminal_match(target, scoped_matches)? {
+                    return Ok(resolved);
+                }
+            }
+            return Err(TerminalTargetError::NotFound {
+                target: target.to_string(),
+            });
+        }
+
+        if let Some(caller_ws_idx) = caller_workspace_id.and_then(|id| self.parse_workspace_id(id))
+        {
+            let local_matches: Vec<_> = self
+                .terminal_targets()
+                .into_iter()
+                .filter(|candidate| {
+                    candidate.ws_idx == caller_ws_idx
+                        && self
+                            .state
+                            .terminals
+                            .get(candidate.terminal_id.as_str())
+                            .is_some_and(|terminal| terminal.agent_name.as_deref() == Some(target))
+                })
+                .collect();
+            if let Some(resolved) = self.single_terminal_match(target, local_matches)? {
                 return Ok(resolved);
             }
         }

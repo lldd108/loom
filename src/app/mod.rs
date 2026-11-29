@@ -3,6 +3,7 @@
 //! - `state.rs` — AppState, Mode, and pure data structs
 //! - `actions.rs` — state mutations (testable without PTYs/async)
 
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 pub(crate) mod actions;
 mod agent_resume;
 #[cfg(test)]
@@ -19,6 +20,7 @@ mod creation;
 mod custom_commands;
 mod git_refresh;
 mod ids;
+pub(crate) mod mailbox;
 mod popup;
 mod runtime;
 mod session;
@@ -588,6 +590,7 @@ impl App {
             host_cell_size: crate::kitty_graphics::HostCellSize::default(),
             session_dirty: false,
             terminal_runtime_shutdowns: Vec::new(),
+            mailbox: crate::app::mailbox::AgentMailbox::new(),
         };
 
         state.terminals = restored_terminals;

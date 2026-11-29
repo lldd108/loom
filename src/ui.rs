@@ -1,5 +1,7 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use ratatui::layout::Rect;
 
+mod markdown;
 mod onboarding;
 mod panes;
 mod release_notes;
@@ -10,6 +12,7 @@ mod tab_surface;
 mod text;
 mod widgets;
 
+pub(crate) use self::markdown::render_markdown_lines;
 pub(crate) use self::onboarding::{
     onboarding_welcome_continue_rect, ONBOARDING_DESCRIPTION, ONBOARDING_HELP_LABEL,
     ONBOARDING_HELP_SUFFIX, ONBOARDING_NEXT, ONBOARDING_PREFIX_SUFFIX, ONBOARDING_SUBTITLE,
@@ -33,7 +36,7 @@ pub(crate) use self::scrollbar::{
     scrollbar_thumb_grab_offset,
 };
 pub(crate) use self::sidebar::{
-    agent_panel_entries_from, expanded_sidebar_sections, resolved_token_spans, sidebar_agent_rows,
+    agent_panel_entries_from, expanded_sidebar_layout, resolved_token_spans, sidebar_agent_rows,
     sidebar_section_divider_rect, sidebar_space_rows, AgentPanelEntry, AgentTokenContext,
     ResolvedToken, ResolvedTokenKind, SpaceTokenContext,
 };

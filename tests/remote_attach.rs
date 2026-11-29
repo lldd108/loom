@@ -1,5 +1,6 @@
 #![cfg(unix)]
 
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::fs;
 use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
@@ -108,7 +109,7 @@ exit 255
 
     let inherited_path = std::env::var("PATH").unwrap_or_default();
     let path = format!("{}:{inherited_path}", temp_dir.display());
-    let child = Command::new(env!("CARGO_BIN_EXE_herdr"))
+    let child = Command::new(env!("CARGO_BIN_EXE_loom"))
         .args(["--remote", "check-host"])
         .env("PATH", path)
         .env("FAKE_SSH_FRAMED", if framed_shell { "1" } else { "0" })

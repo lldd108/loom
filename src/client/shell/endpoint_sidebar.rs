@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use super::render::{display_width, put_right_text, put_text, ShellRenderState};
 use super::*;
 
@@ -229,7 +230,7 @@ pub(super) fn render_collapsed(
         hits.sidebar_toggle.x,
         hits.sidebar_toggle.y,
         hits.sidebar_toggle.width,
-        "»",
+        "⇥",
         Style::default().fg(palette.overlay0),
     );
 }
@@ -249,19 +250,20 @@ pub(super) fn render_expanded(
     } else {
         Rect::new(area.right().saturating_sub(1), area.y, 1, area.height)
     };
-    let (workspace_area, detail_area) =
-        crate::ui::expanded_sidebar_sections(area, state.sidebar_section_split);
+    let layout = crate::ui::expanded_sidebar_layout(area, state.sidebar_section_split);
+    let workspace_area = layout.workspace_area;
+    let detail_area = layout.detail_area;
     hits.sidebar_section_divider =
         crate::ui::sidebar_section_divider_rect(area, state.sidebar_section_split);
-    put_text(
+    let brand_has_toggle =
+        super::sidebar::render_brand_bar(buffer, layout.brand_bar, palette, hits);
+    hits.new_workspace = super::sidebar::render_section_header(
         buffer,
-        workspace_area.x,
-        workspace_area.y,
-        workspace_area.width,
-        " machines",
-        Style::default()
-            .fg(palette.overlay0)
-            .add_modifier(Modifier::BOLD),
+        workspace_area,
+        "机器",
+        state.endpoints.len(),
+        config.mouse_capture.then_some("+ 新建"),
+        palette,
     );
 
     let empty_collapsed_groups = HashSet::new();
@@ -296,9 +298,7 @@ pub(super) fn render_expanded(
         workspace_area.x,
         workspace_area.y.saturating_add(WORKSPACE_HEADER_ROWS),
         workspace_area.width,
-        workspace_area
-            .height
-            .saturating_sub(WORKSPACE_HEADER_ROWS + 1),
+        workspace_area.height.saturating_sub(WORKSPACE_HEADER_ROWS),
     );
     hits.workspace_body = body;
     let row_heights = rows
@@ -397,6 +397,17 @@ pub(super) fn render_expanded(
         .saturating_sub(metrics.offset_from_bottom);
     let show_scrollbar = metrics.max_offset_from_bottom > 0 && body.width > 1;
     let content_width = body.width.saturating_sub(u16::from(show_scrollbar));
+    let endpoint_agent_counts = state
+        .endpoints
+        .iter()
+        .map(|endpoint| {
+            endpoint
+                .snapshot
+                .as_deref()
+                .map(super::sidebar::workspace_agent_counts_map)
+                .unwrap_or_default()
+        })
+        .collect::<Vec<_>>();
     let mut y = body.y;
     for (row_index, row) in rows.iter().enumerate().skip(*state.workspace_scroll) {
         match row {
@@ -433,7 +444,8 @@ pub(super) fn render_expanded(
                     .saturating_add(gaps.get(row_index).copied().unwrap_or(0));
             }
             Row::Workspace { endpoint, entry } => {
-                let endpoint = &state.endpoints[*endpoint];
+                let endpoint_index = *endpoint;
+                let endpoint = &state.endpoints[endpoint_index];
                 let Some(snapshot) = endpoint.snapshot.as_deref() else {
                     continue;
                 };
@@ -447,6 +459,14 @@ pub(super) fn render_expanded(
                     workspace,
                     collapsed_groups,
                 );
+                let counts = super::sidebar::displayed_workspace_agent_counts(
+                    snapshot,
+                    workspace,
+                    collapsed_groups,
+                    &endpoint_agent_counts[endpoint_index],
+                );
+                let has_group_toggle =
+                    super::sidebar::parent_group_key(snapshot, entry.index).is_some();
                 let tokens = super::sidebar::workspace_rows(
                     workspace,
                     status,
@@ -472,6 +492,8 @@ pub(super) fn render_expanded(
                     buffer,
                     nested,
                     status,
+                    counts,
+                    has_group_toggle,
                     config.status_indicators,
                     entry,
                     tokens,
@@ -516,43 +538,6 @@ pub(super) fn render_expanded(
         super::scroll::render_list_scrollbar(buffer, track, metrics, palette);
     }
 
-    let footer_y = workspace_area.bottom().saturating_sub(1);
-    if config.mouse_capture {
-        let label = format!(" new · {}", active_endpoint_label(state));
-        hits.new_workspace = Rect::new(
-            workspace_area.x,
-            footer_y,
-            display_width(&label).min(workspace_area.width),
-            u16::from(workspace_area.height > 0),
-        );
-        put_text(
-            buffer,
-            workspace_area.x,
-            footer_y,
-            workspace_area.width,
-            &label,
-            Style::default().fg(palette.overlay0),
-        );
-        let attention = active_snapshot.is_some_and(super::global_menu::global_menu_attention);
-        let width = if attention { 8 } else { 6 }.min(workspace_area.width);
-        hits.global_launcher = Rect::new(
-            workspace_area.right().saturating_sub(width),
-            footer_y,
-            width,
-            1,
-        );
-        put_right_text(
-            buffer,
-            workspace_area,
-            footer_y,
-            if attention { "● menu" } else { "menu" },
-            Style::default().fg(if attention {
-                palette.accent
-            } else {
-                palette.overlay0
-            }),
-        );
-    }
     super::endpoint_agents::render_expanded(
         buffer,
         detail_area,
@@ -563,28 +548,15 @@ pub(super) fn render_expanded(
         state.agent_scroll,
         hits,
     );
-    hits.sidebar_toggle = Rect::new(
-        area.right().saturating_sub(2),
-        area.bottom().saturating_sub(1),
-        u16::from(area.width > 1),
-        u16::from(area.height > 0),
-    );
-    put_text(
+    super::sidebar::render_footer_bar(
         buffer,
-        hits.sidebar_toggle.x,
-        hits.sidebar_toggle.y,
-        hits.sidebar_toggle.width,
-        "«",
-        Style::default().fg(palette.overlay0),
+        layout.footer_bar,
+        brand_has_toggle,
+        active_snapshot.is_some_and(super::global_menu::global_menu_attention),
+        config.mouse_capture,
+        palette,
+        hits,
     );
-}
-
-fn active_endpoint_label<'a>(state: &'a ShellRenderState<'_>) -> &'a str {
-    state
-        .endpoints
-        .iter()
-        .find(|endpoint| &endpoint.endpoint_id == state.active_endpoint_id)
-        .map_or("Local", |endpoint| endpoint.label.as_str())
 }
 
 fn render_endpoint_row(

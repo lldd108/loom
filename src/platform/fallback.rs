@@ -1,3 +1,4 @@
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -266,6 +267,20 @@ pub fn open_url(_url: &str) -> std::io::Result<Option<std::process::Child>> {
         std::io::ErrorKind::Unsupported,
         "opening URLs is not supported on this platform",
     ))
+}
+
+/// Unsupported platform stub.
+pub fn open_markdown_reader(_request: &super::MarkdownReaderRequest) -> bool {
+    false
+}
+
+/// Unsupported platform stub.
+pub fn stop_markdown_reader() {}
+
+/// Unsupported platform stub.
+pub fn run_markdown_reader_process(_args: &[String]) -> std::io::Result<i32> {
+    eprintln!("native markdown reader is only supported on macOS");
+    Ok(1)
 }
 
 /// Unsupported platform stub.

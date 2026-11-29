@@ -1,5 +1,6 @@
 #![cfg(unix)]
 
+// Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 pub mod support;
 
 use std::fs;
@@ -140,7 +141,7 @@ fn spawn_herdr_with_options(
         })
         .unwrap();
 
-    let mut cmd = CommandBuilder::new(env!("CARGO_BIN_EXE_herdr"));
+    let mut cmd = CommandBuilder::new(env!("CARGO_BIN_EXE_loom"));
     support::isolate_herdr_test_process(&mut cmd);
     cmd.arg("server");
     cmd.env("XDG_CONFIG_HOME", config_home);

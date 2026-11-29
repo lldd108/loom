@@ -1,0 +1,1877 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="warm" data-font="sans">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src loom-local: data:; font-src 'self' data:;" />
+<title>Loom Reader</title>
+<style>
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Georgia", "Times New Roman", serif;
+    --font-mono: "SF Mono", "JetBrains Mono", "Menlo", "Monaco", "Cascadia Code", monospace;
+    --base-size: 16px;
+    --topbar-h: 44px;
+    --left-w: 252px;
+    --right-w: 236px;
+    --radius: 10px;
+  }
+
+  /* 暖米白纸感阅读风 (Bear / WeRead / Obsidian Warm Paper) */
+  html[data-theme="warm"] {
+    --bg: #F7F3EB;
+    --bg-sidebar: #EFE9DC;
+    --bg-topbar: rgba(247, 243, 235, 0.90);
+    --bg-elevated: #FBF8F2;
+    --bg-code: #EFE8D9;
+    --bg-code-head: #E8DFCE;
+    --bg-hover: rgba(120, 96, 68, 0.08);
+    --bg-active: rgba(166, 82, 51, 0.12);
+    --border: #E4DBCA;
+    --border-soft: #EBE3D4;
+    --text: #2C251D;
+    --text-heading: #1D1711;
+    --text-secondary: #6E6254;
+    --text-muted: #9A8D7D;
+    --accent: #A85232;
+    --accent-hover: #8C4125;
+    --accent-soft: rgba(168, 82, 50, 0.11);
+    --inline-code-bg: #EBE3D2;
+    --inline-code-fg: #8E3F24;
+    --quote-bg: #F1EBE0;
+    --quote-border: #C9A982;
+    --quote-fg: #54483B;
+    --table-head: #EFE8DA;
+    --table-stripe: rgba(120, 96, 68, 0.035);
+    --selection: rgba(196, 134, 78, 0.26);
+    --shadow-sm: 0 1px 3px rgba(60, 42, 20, 0.06);
+    --shadow-md: 0 8px 28px rgba(48, 34, 16, 0.12);
+    --mark-bg: rgba(235, 190, 82, 0.45);
+    --mark-active: rgba(217, 119, 54, 0.55);
+
+    /* Syntax highlight (warm paper) */
+    --syn-kw: #9E3B52;
+    --syn-str: #3A6B4C;
+    --syn-com: #958877;
+    --syn-num: #B05B22;
+    --syn-type: #2D6287;
+    --syn-fn: #6B4C9A;
+    --syn-attr: #8C6422;
+  }
+
+  /* Obsidian 暗色主题 */
+  html[data-theme="dark"] {
+    --bg: #1E1E1E;
+    --bg-sidebar: #181818;
+    --bg-topbar: rgba(30, 30, 30, 0.90);
+    --bg-elevated: #252526;
+    --bg-code: #262628;
+    --bg-code-head: #2E2E31;
+    --bg-hover: rgba(255, 255, 255, 0.06);
+    --bg-active: rgba(168, 130, 255, 0.16);
+    --border: #323234;
+    --border-soft: #2A2A2C;
+    --text: #DADADA;
+    --text-heading: #F3F3F3;
+    --text-secondary: #A0A0A4;
+    --text-muted: #727278;
+    --accent: #A882FF;
+    --accent-hover: #C0A3FF;
+    --accent-soft: rgba(168, 130, 255, 0.14);
+    --inline-code-bg: #2C2C30;
+    --inline-code-fg: #E6A97A;
+    --quote-bg: rgba(168, 130, 255, 0.06);
+    --quote-border: #7E62CC;
+    --quote-fg: #B8B8C0;
+    --table-head: #27272A;
+    --table-stripe: rgba(255, 255, 255, 0.025);
+    --selection: rgba(168, 130, 255, 0.28);
+    --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.32);
+    --shadow-md: 0 10px 32px rgba(0, 0, 0, 0.45);
+    --mark-bg: rgba(224, 178, 65, 0.30);
+    --mark-active: rgba(168, 130, 255, 0.50);
+
+    /* Syntax highlight (Obsidian dark) */
+    --syn-kw: #C792EA;
+    --syn-str: #A5D6A7;
+    --syn-com: #6E7681;
+    --syn-num: #F78C6C;
+    --syn-type: #82AAFF;
+    --syn-fn: #89DDFF;
+    --syn-attr: #FFCB6B;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: var(--selection); }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(128, 118, 104, 0.24);
+    border-radius: 99px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(128, 118, 104, 0.44);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  /* Topbar */
+  #topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--topbar-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px 0 82px; /* room for macOS traffic lights */
+    background: var(--bg-topbar);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border-soft);
+    z-index: 40;
+    user-select: none;
+    -webkit-user-select: none;
+    gap: 10px;
+  }
+  .tb-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .tb-center {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+  }
+  .tb-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    height: 28px;
+    min-width: 28px;
+    padding: 0 7px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .tb-btn:hover { background: var(--bg-hover); color: var(--text); }
+  .tb-btn.active { background: var(--bg-active); color: var(--accent); }
+  .tb-btn:disabled { opacity: 0.32; cursor: default; }
+  .tb-btn:disabled:hover { background: transparent; color: var(--text-secondary); }
+  .tb-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  .tb-sep {
+    width: 1px;
+    height: 15px;
+    background: var(--border);
+    margin: 0 3px;
+  }
+
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .breadcrumb .crumb-dir { color: var(--text-muted); }
+  .breadcrumb .crumb-file { color: var(--text); font-weight: 600; }
+
+  .stats-pill {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    padding: 2px 8px;
+    border-radius: 99px;
+    white-space: nowrap;
+  }
+  .theme-switch {
+    display: inline-flex;
+    align-items: center;
+    background: var(--bg-hover);
+    padding: 2px;
+    border-radius: 7px;
+    border: 1px solid var(--border-soft);
+  }
+  .theme-opt {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .theme-opt.active {
+    background: var(--bg-elevated);
+    color: var(--text);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Main 3-column shell */
+  #shell {
+    position: fixed;
+    top: var(--topbar-h);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* Left File Sidebar */
+  #left-sidebar {
+    width: var(--left-w);
+    flex-shrink: 0;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: width 0.18s ease, opacity 0.18s ease;
+  }
+  #left-sidebar.collapsed {
+    width: 0;
+    border-right-width: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .side-head {
+    padding: 10px 12px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .side-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .file-filter {
+    width: 100%;
+    padding: 6px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--text);
+    font-size: 12.5px;
+    outline: none;
+  }
+  .file-filter:focus { border-color: var(--accent); }
+  .file-filter::placeholder { color: var(--text-muted); }
+
+  #file-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 8px 18px;
+  }
+  .file-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+    margin-bottom: 2px;
+    border-left: 2px solid transparent;
+    transition: background 0.12s ease;
+  }
+  .file-item:hover { background: var(--bg-hover); }
+  .file-item.active {
+    background: var(--bg-active);
+    border-left-color: var(--accent);
+  }
+  .file-item-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .file-item.active .file-item-name { color: var(--accent); font-weight: 600; }
+  .file-item-dir {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Center Reading Canvas */
+  #main-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    position: relative;
+    scroll-behavior: smooth;
+  }
+  #reading-container {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 34px 52px 96px;
+  }
+
+  /* Document Header */
+  #doc-header {
+    margin-bottom: 22px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  #doc-title {
+    margin: 0 0 6px;
+    font-size: calc(var(--base-size) * 1.9);
+    line-height: 1.28;
+    font-weight: 700;
+    color: var(--text-heading);
+    letter-spacing: -0.015em;
+    word-break: break-word;
+  }
+  #doc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .doc-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 500;
+    font-size: 11.5px;
+  }
+
+  /* YAML Frontmatter Properties (Obsidian-style) */
+  .fm-card {
+    margin: 0 0 22px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+  .fm-card summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 8px 13px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    user-select: none;
+  }
+  .fm-card summary::-webkit-details-marker { display: none; }
+  .fm-grid {
+    padding: 4px 13px 12px;
+    display: grid;
+    grid-template-columns: minmax(90px, 140px) 1fr;
+    gap: 6px 12px;
+    border-top: 1px solid var(--border-soft);
+    font-size: 12.5px;
+  }
+  .fm-key { color: var(--text-muted); font-weight: 500; padding-top: 3px; }
+  .fm-val { color: var(--text); display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .fm-pill {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 99px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 11.5px;
+  }
+
+  /* Markdown Prose (Obsidian Reading View + Warm Paper Typography) */
+  html[data-font="serif"] .markdown-body { font-family: var(--font-serif); }
+  .markdown-body {
+    font-size: var(--base-size);
+    line-height: 1.82;
+    color: var(--text);
+    word-wrap: break-word;
+  }
+  .markdown-body > *:first-child { margin-top: 0; }
+  .markdown-body p { margin: 0 0 1.05em; }
+
+  .markdown-body h1,
+  .markdown-body h2,
+  .markdown-body h3,
+  .markdown-body h4,
+  .markdown-body h5,
+  .markdown-body h6 {
+    color: var(--text-heading);
+    font-family: var(--font-sans);
+    font-weight: 700;
+    line-height: 1.35;
+    margin: 1.55em 0 0.65em;
+    scroll-margin-top: 20px;
+    position: relative;
+  }
+  .markdown-body h1 {
+    font-size: 1.72em;
+    padding-bottom: 0.28em;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: -0.015em;
+  }
+  .markdown-body h2 {
+    font-size: 1.38em;
+    padding-bottom: 0.22em;
+    border-bottom: 1px solid var(--border-soft);
+    letter-spacing: -0.01em;
+  }
+  .markdown-body h3 { font-size: 1.16em; font-weight: 650; }
+  .markdown-body h4 { font-size: 1.03em; font-weight: 650; color: var(--text); }
+  .markdown-body h5, .markdown-body h6 { font-size: 0.94em; color: var(--text-secondary); }
+
+  .markdown-body strong { font-weight: 650; color: var(--text-heading); }
+  .markdown-body em { font-style: italic; }
+  .markdown-body del { color: var(--text-muted); text-decoration: line-through; }
+  .markdown-body hr {
+    border: none;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border) 15%, var(--border) 85%, transparent);
+    margin: 2em 0;
+  }
+
+  /* Links & Wikilinks & Tags */
+  .markdown-body a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    transition: border-color 0.14s ease, color 0.14s ease;
+  }
+  .markdown-body a:hover {
+    color: var(--accent-hover);
+    border-bottom-color: var(--accent-hover);
+  }
+  .markdown-body a.wikilink {
+    background: var(--accent-soft);
+    padding: 0 5px;
+    border-radius: 4px;
+    border-bottom: none;
+    font-weight: 500;
+  }
+  .markdown-body a.wikilink:hover { filter: brightness(0.95); }
+  .md-tag {
+    display: inline-block;
+    font-size: 0.86em;
+    padding: 0 7px;
+    border-radius: 99px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 500;
+    line-height: 1.55;
+  }
+
+  /* Lists & Checkboxes */
+  .markdown-body ul, .markdown-body ol {
+    margin: 0 0 1.05em;
+    padding-left: 1.65em;
+  }
+  .markdown-body li { margin: 0.3em 0; }
+  .markdown-body li > ul, .markdown-body li > ol { margin: 0.25em 0 0.25em; }
+  .markdown-body ul.contains-task-list { list-style: none; padding-left: 0.2em; }
+  .markdown-body li.task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    list-style: none;
+  }
+  .task-box {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin-top: 5px;
+    border-radius: 4px;
+    border: 1.5px solid var(--border);
+    background: var(--bg-elevated);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .task-box.checked {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .task-box.checked svg { width: 11px; height: 11px; stroke: #fff; stroke-width: 2.5; fill: none; }
+  .task-done-text { color: var(--text-muted); text-decoration: line-through; }
+
+  /* Blockquotes */
+  .markdown-body blockquote {
+    margin: 1.1em 0;
+    padding: 10px 16px;
+    border-left: 3.5px solid var(--quote-border);
+    background: var(--quote-bg);
+    color: var(--quote-fg);
+    border-radius: 0 8px 8px 0;
+  }
+  .markdown-body blockquote p:last-child { margin-bottom: 0; }
+
+  /* Obsidian Callouts */
+  .callout {
+    margin: 1.15em 0;
+    border-radius: 9px;
+    border-left: 3.5px solid var(--co-color, var(--accent));
+    background: var(--co-bg, var(--quote-bg));
+    padding: 11px 15px;
+  }
+  .callout-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 650;
+    font-size: 0.94em;
+    color: var(--co-color, var(--accent));
+    margin-bottom: 5px;
+    font-family: var(--font-sans);
+  }
+  .callout-title svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; flex-shrink: 0; }
+  .callout-body { font-size: 0.95em; color: var(--text); }
+  .callout-body p:last-child { margin-bottom: 0; }
+  .callout[data-callout="note"], .callout[data-callout="info"] { --co-color: #3D73A8; --co-bg: rgba(61, 115, 168, 0.085); }
+  .callout[data-callout="tip"], .callout[data-callout="hint"] { --co-color: #2E856E; --co-bg: rgba(46, 133, 110, 0.09); }
+  .callout[data-callout="important"], .callout[data-callout="abstract"] { --co-color: #7B5EA7; --co-bg: rgba(123, 94, 167, 0.09); }
+  .callout[data-callout="warning"], .callout[data-callout="todo"] { --co-color: #B8741E; --co-bg: rgba(184, 116, 30, 0.095); }
+  .callout[data-callout="caution"], .callout[data-callout="danger"], .callout[data-callout="bug"] { --co-color: #C2453A; --co-bg: rgba(194, 69, 58, 0.09); }
+  .callout[data-callout="success"] { --co-color: #3A7D44; --co-bg: rgba(58, 125, 68, 0.09); }
+  .callout[data-callout="question"] { --co-color: #B06A2E; --co-bg: rgba(176, 106, 46, 0.09); }
+
+  html[data-theme="dark"] .callout[data-callout="note"], html[data-theme="dark"] .callout[data-callout="info"] { --co-color: #6CB4EE; --co-bg: rgba(108, 180, 238, 0.10); }
+  html[data-theme="dark"] .callout[data-callout="tip"], html[data-theme="dark"] .callout[data-callout="hint"] { --co-color: #5CD6B5; --co-bg: rgba(92, 214, 181, 0.10); }
+  html[data-theme="dark"] .callout[data-callout="important"], html[data-theme="dark"] .callout[data-callout="abstract"] { --co-color: #B998FF; --co-bg: rgba(185, 152, 255, 0.11); }
+  html[data-theme="dark"] .callout[data-callout="warning"], html[data-theme="dark"] .callout[data-callout="todo"] { --co-color: #F0B45A; --co-bg: rgba(240, 180, 90, 0.11); }
+  html[data-theme="dark"] .callout[data-callout="caution"], html[data-theme="dark"] .callout[data-callout="danger"], html[data-theme="dark"] .callout[data-callout="bug"] { --co-color: #F2746B; --co-bg: rgba(242, 116, 107, 0.11); }
+  html[data-theme="dark"] .callout[data-callout="success"] { --co-color: #7AD687; --co-bg: rgba(122, 214, 135, 0.11); }
+
+  /* Inline code & Code blocks */
+  .markdown-body code {
+    font-family: var(--font-mono);
+    font-size: 0.87em;
+    padding: 0.15em 0.42em;
+    border-radius: 5px;
+    background: var(--inline-code-bg);
+    color: var(--inline-code-fg);
+  }
+  .code-wrap {
+    margin: 1.15em 0;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg-code);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+  .code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    background: var(--bg-code-head);
+    border-bottom: 1px solid var(--border-soft);
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    user-select: none;
+  }
+  .code-lang {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+  .code-copy {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    padding: 2px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .code-copy:hover { background: var(--bg-hover); color: var(--text); }
+  .code-copy.copied { color: var(--accent); font-weight: 600; }
+  .code-wrap pre {
+    margin: 0;
+    padding: 13px 15px;
+    overflow-x: auto;
+    line-height: 1.62;
+    font-size: 13.5px;
+  }
+  .code-wrap pre code {
+    background: transparent;
+    color: var(--text);
+    padding: 0;
+    border-radius: 0;
+    font-size: inherit;
+  }
+  .tok-kw { color: var(--syn-kw); font-weight: 500; }
+  .tok-str { color: var(--syn-str); }
+  .tok-com { color: var(--syn-com); font-style: italic; }
+  .tok-num { color: var(--syn-num); }
+  .tok-type { color: var(--syn-type); }
+  .tok-fn { color: var(--syn-fn); }
+  .tok-attr { color: var(--syn-attr); }
+
+  /* Tables */
+  .table-wrap {
+    margin: 1.2em 0;
+    overflow-x: auto;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+  }
+  .markdown-body table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92em;
+    line-height: 1.6;
+  }
+  .markdown-body th {
+    background: var(--table-head);
+    color: var(--text-heading);
+    font-weight: 600;
+    text-align: left;
+    padding: 9px 13px;
+    border-bottom: 1px solid var(--border);
+  }
+  .markdown-body td {
+    padding: 8px 13px;
+    border-bottom: 1px solid var(--border-soft);
+    vertical-align: top;
+  }
+  .markdown-body tr:last-child td { border-bottom: none; }
+  .markdown-body tbody tr:nth-child(even) { background: var(--table-stripe); }
+
+  /* Images */
+  .markdown-body figure {
+    margin: 1.3em 0;
+    text-align: center;
+  }
+  .markdown-body img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+    border: 1px solid var(--border-soft);
+    box-shadow: var(--shadow-sm);
+    cursor: zoom-in;
+  }
+  .markdown-body figcaption {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* Right Outline (TOC) Sidebar */
+  #right-sidebar {
+    width: var(--right-w);
+    flex-shrink: 0;
+    border-left: 1px solid var(--border-soft);
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: width 0.18s ease, opacity 0.18s ease;
+  }
+  #right-sidebar.collapsed {
+    width: 0;
+    border-left-width: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #toc-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 14px 32px;
+  }
+  .toc-heading-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin: 0 0 10px 8px;
+  }
+  .toc-item {
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+    text-decoration: none;
+    padding: 4px 8px;
+    border-left: 2px solid var(--border-soft);
+    margin-bottom: 1px;
+    border-radius: 0 5px 5px 0;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .toc-item:hover { color: var(--text); background: var(--bg-hover); }
+  .toc-item.active {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    font-weight: 600;
+    background: var(--accent-soft);
+  }
+  .toc-lvl-2 { padding-left: 16px; }
+  .toc-lvl-3 { padding-left: 26px; font-size: 12px; }
+  .toc-lvl-4 { padding-left: 36px; font-size: 11.5px; }
+
+  /* Floating In-page Find Bar */
+  #find-bar {
+    position: fixed;
+    top: calc(var(--topbar-h) + 10px);
+    right: 20px;
+    z-index: 60;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow-md);
+  }
+  #find-bar.open { display: flex; }
+  #find-input {
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    width: 190px;
+  }
+  #find-count { font-size: 11.5px; color: var(--text-muted); min-width: 44px; text-align: right; }
+  mark.find-hit { background: var(--mark-bg); color: inherit; border-radius: 2px; padding: 0 1px; }
+  mark.find-hit.current { background: var(--mark-active); }
+
+  /* Subtle Reload / Copy Toast */
+  #toast {
+    position: fixed;
+    bottom: 20px;
+    right: 22px;
+    padding: 6px 12px;
+    border-radius: 99px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+    color: var(--text-secondary);
+    font-size: 12px;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    pointer-events: none;
+    z-index: 70;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Lightbox for Images */
+  #lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(18, 16, 14, 0.82);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 90;
+    cursor: zoom-out;
+    padding: 36px;
+  }
+  #lightbox.open { display: flex; }
+  #lightbox img {
+    max-width: 94vw;
+    max-height: 90vh;
+    border-radius: 10px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 80px 24px;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  @media (max-width: 960px) {
+    #reading-container { padding: 26px 26px 76px; }
+  }
+</style>
+</head>
+<body>
+  <header id="topbar">
+    <div class="tb-group">
+      <button id="btn-left" class="tb-btn" title="文件列表 (Cmd+\)">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+      </button>
+      <button id="btn-back" class="tb-btn" title="后退 (Cmd+[)" disabled>
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <button id="btn-fwd" class="tb-btn" title="前进 (Cmd+])" disabled>
+        <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+
+    <div class="tb-center">
+      <div id="breadcrumb" class="breadcrumb"></div>
+    </div>
+
+    <div class="tb-group">
+      <span id="stats-pill" class="stats-pill"></span>
+      <button id="btn-find" class="tb-btn" title="页内查找 (Cmd+F)">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>
+      </button>
+      <button id="btn-font" class="tb-btn" title="切换无衬线 / 衬线字体">衬线</button>
+      <button id="btn-zoom-out" class="tb-btn" title="缩小字号 (Cmd+-)">A-</button>
+      <button id="btn-zoom-in" class="tb-btn" title="放大字号 (Cmd++)">A+</button>
+      <div class="theme-sep tb-sep"></div>
+      <div class="theme-switch" role="group" aria-label="主题切换">
+        <button class="theme-opt active" data-set-theme="warm">暖纸</button>
+        <button class="theme-opt" data-set-theme="dark">暗色</button>
+      </div>
+      <button id="btn-right" class="tb-btn" title="目录大纲 (Cmd+Shift+O)">
+        <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="shell">
+    <aside id="left-sidebar" class="collapsed">
+      <div class="side-head">
+        <div class="side-title">
+          <span id="workspace-name">文档列表</span>
+          <span id="file-count">0</span>
+        </div>
+        <input id="file-filter" class="file-filter" type="text" placeholder="过滤 .md 文件…" />
+      </div>
+      <div id="file-list"></div>
+    </aside>
+
+    <main id="main-scroll">
+      <article id="reading-container">
+        <header id="doc-header" style="display:none;">
+          <h1 id="doc-title"></h1>
+          <div id="doc-meta"></div>
+        </header>
+        <div id="fm-slot"></div>
+        <div id="content" class="markdown-body">
+          <div class="empty-state">正在加载文档…</div>
+        </div>
+      </article>
+    </main>
+
+    <aside id="right-sidebar" class="collapsed">
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <div id="find-bar">
+    <input id="find-input" type="text" placeholder="在文档中查找…" />
+    <span id="find-count"></span>
+    <button id="find-prev" class="tb-btn" title="上一个 (Shift+Enter)">↑</button>
+    <button id="find-next" class="tb-btn" title="下一个 (Enter)">↓</button>
+    <button id="find-close" class="tb-btn" title="关闭 (Esc)">✕</button>
+  </div>
+
+  <div id="lightbox"><img id="lightbox-img" alt="" /></div>
+  <div id="toast"></div>
+
+<script>
+(() => {
+  const postNative = (msg) => {
+    try {
+      window.webkit?.messageHandlers?.loom?.postMessage(msg);
+    } catch (_) {}
+  };
+
+  // State
+  const state = {
+    theme: localStorage.getItem('loom-reader-theme') || 'warm',
+    font: localStorage.getItem('loom-reader-font') || 'sans',
+    fontSize: Number(localStorage.getItem('loom-reader-size')) || 16,
+    leftOpen: false,
+    rightOpen: localStorage.getItem('loom-reader-toc') !== '0',
+    currentPath: '',
+    currentDir: '',
+    rootDir: '',
+    files: [],
+    history: [],
+    historyIdx: -1,
+    findHits: [],
+    findIdx: -1,
+    tocHeadings: [],
+  };
+
+  const els = {
+    topbar: document.getElementById('topbar'),
+    breadcrumb: document.getElementById('breadcrumb'),
+    statsPill: document.getElementById('stats-pill'),
+    leftSidebar: document.getElementById('left-sidebar'),
+    rightSidebar: document.getElementById('right-sidebar'),
+    btnLeft: document.getElementById('btn-left'),
+    btnRight: document.getElementById('btn-right'),
+    btnBack: document.getElementById('btn-back'),
+    btnFwd: document.getElementById('btn-fwd'),
+    btnFind: document.getElementById('btn-find'),
+    btnFont: document.getElementById('btn-font'),
+    btnZoomOut: document.getElementById('btn-zoom-out'),
+    btnZoomIn: document.getElementById('btn-zoom-in'),
+    workspaceName: document.getElementById('workspace-name'),
+    fileCount: document.getElementById('file-count'),
+    fileFilter: document.getElementById('file-filter'),
+    fileList: document.getElementById('file-list'),
+    mainScroll: document.getElementById('main-scroll'),
+    docHeader: document.getElementById('doc-header'),
+    docTitle: document.getElementById('doc-title'),
+    docMeta: document.getElementById('doc-meta'),
+    fmSlot: document.getElementById('fm-slot'),
+    content: document.getElementById('content'),
+    tocList: document.getElementById('toc-list'),
+    findBar: document.getElementById('find-bar'),
+    findInput: document.getElementById('find-input'),
+    findCount: document.getElementById('find-count'),
+    findPrev: document.getElementById('find-prev'),
+    findNext: document.getElementById('find-next'),
+    findClose: document.getElementById('find-close'),
+    lightbox: document.getElementById('lightbox'),
+    lightboxImg: document.getElementById('lightbox-img'),
+    toast: document.getElementById('toast'),
+  };
+
+  let toastTimer = null;
+  function showToast(text) {
+    els.toast.textContent = text;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => els.toast.classList.remove('show'), 1600);
+  }
+
+  function applyTheme(theme) {
+    state.theme = theme === 'dark' ? 'dark' : 'warm';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    localStorage.setItem('loom-reader-theme', state.theme);
+    document.querySelectorAll('.theme-opt').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.setTheme === state.theme);
+    });
+    postNative({ type: 'themeChanged', theme: state.theme });
+  }
+
+  function applyFont(font) {
+    state.font = font === 'serif' ? 'serif' : 'sans';
+    document.documentElement.setAttribute('data-font', state.font);
+    localStorage.setItem('loom-reader-font', state.font);
+    els.btnFont.textContent = state.font === 'serif' ? '衬线' : '无衬线';
+    els.btnFont.classList.toggle('active', state.font === 'serif');
+  }
+
+  function applyFontSize(size) {
+    state.fontSize = Math.max(12, Math.min(24, size));
+    document.documentElement.style.setProperty('--base-size', state.fontSize + 'px');
+    localStorage.setItem('loom-reader-size', String(state.fontSize));
+  }
+
+  function syncSidebars() {
+    els.leftSidebar.classList.toggle('collapsed', !state.leftOpen);
+    els.btnLeft.classList.toggle('active', state.leftOpen);
+    const hasToc = state.tocHeadings.length >= 2;
+    const showRight = state.rightOpen && hasToc && window.innerWidth >= 820;
+    els.rightSidebar.classList.toggle('collapsed', !showRight);
+    els.btnRight.classList.toggle('active', state.rightOpen && hasToc);
+  }
+
+  // Draggable topbar (excluding buttons/inputs)
+  els.topbar.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest('button, input, a, .theme-switch')) return;
+    postNative({ type: 'dragWindow' });
+  });
+  els.topbar.addEventListener('dblclick', (e) => {
+    if (e.target.closest('button, input, a, .theme-switch')) return;
+    postNative({ type: 'zoomWindow' });
+  });
+
+  // Topbar actions
+  document.querySelectorAll('.theme-opt').forEach((btn) => {
+    btn.addEventListener('click', () => applyTheme(btn.dataset.setTheme));
+  });
+  els.btnFont.addEventListener('click', () => applyFont(state.font === 'serif' ? 'sans' : 'serif'));
+  els.btnZoomOut.addEventListener('click', () => applyFontSize(state.fontSize - 1));
+  els.btnZoomIn.addEventListener('click', () => applyFontSize(state.fontSize + 1));
+  els.btnLeft.addEventListener('click', () => {
+    state.leftOpen = !state.leftOpen;
+    syncSidebars();
+    if (state.leftOpen) setTimeout(() => els.fileFilter.focus(), 60);
+  });
+  els.btnRight.addEventListener('click', () => {
+    state.rightOpen = !state.rightOpen;
+    localStorage.setItem('loom-reader-toc', state.rightOpen ? '1' : '0');
+    syncSidebars();
+  });
+  els.btnBack.addEventListener('click', () => goHistory(-1));
+  els.btnFwd.addEventListener('click', () => goHistory(1));
+  els.btnFind.addEventListener('click', () => openFind());
+  window.addEventListener('resize', () => syncSidebars());
+
+  // HTML escaping
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Lightweight multi-language syntax highlighter
+  function highlightCode(code, lang) {
+    const l = (lang || '').toLowerCase();
+    const text = escHtml(code);
+    if (!l || l === 'text' || l === 'txt' || l === 'plain') return text;
+
+    const kwSets = {
+      rust: /\b(fn|let|mut|pub|struct|enum|impl|trait|match|if|else|for|while|loop|return|use|mod|const|static|async|await|move|where|type|crate|super|self|Self|in|as|ref|break|continue|unsafe|extern|true|false|Some|None|Ok|Err)\b/g,
+      rs: null,
+      js: /\b(const|let|var|function|return|if|else|for|while|switch|case|break|continue|async|await|import|export|from|default|class|extends|new|try|catch|finally|throw|typeof|instanceof|in|of|true|false|null|undefined|this)\b/g,
+      ts: /\b(const|let|var|function|return|if|else|for|while|switch|case|break|continue|async|await|import|export|from|default|class|extends|implements|interface|type|enum|new|try|catch|finally|throw|typeof|keyof|readonly|as|in|of|true|false|null|undefined|this|public|private|protected)\b/g,
+      py: /\b(def|class|return|if|elif|else|for|while|in|not|and|or|import|from|as|with|try|except|finally|raise|pass|break|continue|yield|lambda|async|await|True|False|None|self)\b/g,
+      swift: /\b(func|let|var|struct|class|enum|protocol|extension|import|return|if|else|guard|switch|case|default|for|while|in|try|catch|throw|throws|async|await|public|private|internal|fileprivate|override|final|static|init|deinit|self|Self|nil|true|false|weak|unowned)\b/g,
+      sh: /\b(if|then|else|elif|fi|for|do|done|while|case|esac|in|function|local|export|return|exit|echo|cd|set|true|false)\b/g,
+      sql: /\b(SELECT|FROM|WHERE|JOIN|LEFT|RIGHT|INNER|ON|GROUP|BY|ORDER|LIMIT|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|AS|AND|OR|NOT|NULL|IN|EXISTS|DISTINCT|COUNT)\b/gi,
+    };
+    const kwRe = kwSets[l] || kwSets[{
+      rs: 'rust', javascript: 'js', jsx: 'js', mjs: 'js', cjs: 'js',
+      typescript: 'ts', tsx: 'ts', python: 'py', bash: 'sh', zsh: 'sh', shell: 'sh',
+    }[l]];
+
+    // Protect comments and strings with placeholders
+    const slots = [];
+    const stash = (html) => {
+      const id = `\u0000S${slots.length}\u0000`;
+      slots.push(html);
+      return id;
+    };
+
+    let out = text;
+    if (l === 'json') {
+      out = out.replace(/(&quot;(?:\\.|[^&]|&(?!quot;))*?&quot;)(\s*:)/g, (_, k, c) => stash(`<span class="tok-type">${k}</span>`) + c);
+      out = out.replace(/&quot;(?:\\.|[^&]|&(?!quot;))*?&quot;/g, (m) => stash(`<span class="tok-str">${m}</span>`));
+      out = out.replace(/\b(true|false|null)\b/g, '<span class="tok-kw">$1</span>');
+      out = out.replace(/\b-?\d+(?:\.\d+)?\b/g, '<span class="tok-num">$&</span>');
+    } else if (l === 'toml' || l === 'yaml' || l === 'yml') {
+      out = out.replace(/(#[^\n]*)/g, (m) => stash(`<span class="tok-com">${m}</span>`));
+      out = out.replace(/&quot;(?:\\.|[^&]|&(?!quot;))*?&quot;|&#39;[^']*&#39;|'[^']*'/g, (m) => stash(`<span class="tok-str">${m}</span>`));
+      out = out.replace(/^(\s*\[[^\]]+\])/gm, '<span class="tok-attr">$1</span>');
+      out = out.replace(/^(\s*[A-Za-z0-9_.-]+)(\s*[:=])/gm, '<span class="tok-type">$1</span>$2');
+      out = out.replace(/\b(true|false|null)\b/g, '<span class="tok-kw">$1</span>');
+      out = out.replace(/\b\d+(?:\.\d+)?\b/g, '<span class="tok-num">$&</span>');
+    } else {
+      // Block comments /* ... */
+      out = out.replace(/\/\*[\s\S]*?\*\//g, (m) => stash(`<span class="tok-com">${m}</span>`));
+      // Line comments // or #
+      if (['py', 'python', 'sh', 'bash', 'zsh', 'shell'].includes(l)) {
+        out = out.replace(/(#[^\n]*)/g, (m) => stash(`<span class="tok-com">${m}</span>`));
+      } else {
+        out = out.replace(/(\/\/[^\n]*)/g, (m) => stash(`<span class="tok-com">${m}</span>`));
+      }
+      // Strings
+      out = out.replace(/&quot;(?:\\.|[^&\n]|&(?!quot;))*?&quot;|'(?:\\.|[^'\n])*'|`(?:\\.|[^`])*`/g, (m) => stash(`<span class="tok-str">${m}</span>`));
+      // Attributes / decorators
+      out = out.replace(/(#\[[^\]]+\]|@[A-Za-z_][A-Za-z0-9_]*)/g, (m) => stash(`<span class="tok-attr">${m}</span>`));
+      if (kwRe) {
+        out = out.replace(kwRe, '<span class="tok-kw">$&</span>');
+      }
+      out = out.replace(/\b([A-Z][A-Za-z0-9_]{1,})\b/g, '<span class="tok-type">$1</span>');
+      out = out.replace(/\b(\d+(?:_\d+)*(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
+    }
+
+    return out.replace(/\u0000S(\d+)\u0000/g, (_, idx) => slots[Number(idx)]);
+  }
+
+  // Parse YAML frontmatter
+  function splitFrontmatter(md) {
+    const match = md.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+    if (!match) return { frontmatter: null, body: md };
+    const lines = match[1].split(/\r?\n/);
+    const pairs = [];
+    let current = null;
+    for (const raw of lines) {
+      if (!raw.trim() || raw.trim().startsWith('#')) continue;
+      const listMatch = raw.match(/^\s+-\s+(.*)$/);
+      if (listMatch && current) {
+        current.values.push(listMatch[1].trim().replace(/^["']|["']$/g, ''));
+        continue;
+      }
+      const kv = raw.match(/^([A-Za-z0-9_\-\u4e00-\u9fff]+)\s*:\s*(.*)$/);
+      if (kv) {
+        const key = kv[1].trim();
+        const val = kv[2].trim();
+        if (val.startsWith('[') && val.endsWith(']')) {
+          const items = val.slice(1, -1).split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
+          current = { key, values: items };
+        } else if (val) {
+          current = { key, values: [val.replace(/^["']|["']$/g, '')] };
+        } else {
+          current = { key, values: [] };
+        }
+        pairs.push(current);
+      }
+    }
+    return { frontmatter: pairs.length ? pairs : null, body: md.slice(match[0].length) };
+  }
+
+  function resolveLocalAsset(src) {
+    if (!src) return '';
+    if (/^(https?:|data:|loom-local:)/i.test(src)) return src;
+    let abs = src;
+    if (src.startsWith('file://')) {
+      abs = decodeURIComponent(src.slice(7));
+    } else if (!src.startsWith('/')) {
+      const base = state.currentDir || state.rootDir || '';
+      abs = base ? (base.replace(/\/$/, '') + '/' + src.replace(/^\.\//, '')) : src;
+    }
+    return 'loom-local://file?path=' + encodeURIComponent(abs);
+  }
+
+  // Inline markdown renderer
+  function renderInline(raw) {
+    const tokens = [];
+    const hold = (html) => {
+      const id = `\u0001I${tokens.length}\u0001`;
+      tokens.push(html);
+      return id;
+    };
+
+    let s = raw;
+
+    // Inline code spans first
+    s = s.replace(/`([^`\n]+)`/g, (_, code) => hold(`<code>${escHtml(code)}</code>`));
+
+    // Obsidian embedded image ![[img.png]]
+    s = s.replace(/!\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, alt) => {
+      const url = resolveLocalAsset(target.trim());
+      const label = alt ? alt.trim() : target.trim();
+      return hold(`<img src="${escHtml(url)}" alt="${escHtml(label)}" />`);
+    });
+
+    // Standard image ![alt](src)
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, (_, alt, src, title) => {
+      const url = resolveLocalAsset(src.trim());
+      return hold(`<img src="${escHtml(url)}" alt="${escHtml(alt)}" title="${escHtml(title || alt)}" />`);
+    });
+
+    // Obsidian wikilinks [[target|alias]] or [[target]]
+    s = s.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, alias) => {
+      const t = target.trim();
+      const label = (alias || t).trim();
+      return hold(`<a href="#" class="wikilink" data-wikilink="${escHtml(t)}">${escHtml(label)}</a>`);
+    });
+
+    // Standard links [label](href)
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, (_, label, href, title) => {
+      const cleanHref = href.trim();
+      const lowerHref = cleanHref.toLowerCase();
+      const unsafeScheme = lowerHref.startsWith('javascript:') || lowerHref.startsWith('vbscript:') || lowerHref.startsWith('data:');
+      const safeHref = unsafeScheme ? '#' : cleanHref;
+      const renderedLabel = renderInline(label);
+      return hold(`<a href="${escHtml(safeHref)}" title="${escHtml(title || '')}" data-href="${escHtml(safeHref)}">${renderedLabel}</a>`);
+    });
+
+    // Escape remaining HTML
+    s = escHtml(s);
+
+    // Bold + italic, bold, italic, strikethrough, highlight ==text==
+    s = s.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
+    s = s.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>');
+    s = s.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+    s = s.replace(/==([^=\n]+)==/g, '<mark class="find-hit">$1</mark>');
+
+    // Obsidian #tags (avoiding URL fragments)
+    s = s.replace(/(^|[\s(])#([A-Za-z\u4e00-\u9fff][A-Za-z0-9_\-/\u4e00-\u9fff]*)/g, '$1<span class="md-tag">#$2</span>');
+
+    // Autolinks
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" data-href="$2">$2</a>');
+
+    return s.replace(/\u0001I(\d+)\u0001/g, (_, idx) => tokens[Number(idx)]);
+  }
+
+  const CALLOUT_ICONS = {
+    note: '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+    tip: '<svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>',
+    important: '<svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5 2 7L12 16l-6.5 4.5 2-7L2 9h7z"/></svg>',
+    warning: '<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    caution: '<svg viewBox="0 0 24 24"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+    success: '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>',
+    question: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  };
+
+  // Block-level Markdown parser (GFM + Obsidian Callouts + Tables + Lists)
+  function renderMarkdown(md) {
+    const lines = md.replace(/\r\n/g, '\n').split('\n');
+    const out = [];
+    const headings = [];
+    let i = 0;
+
+    const isTableSep = (line) => /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/.test(line);
+    const splitRow = (line) => {
+      let s = line.trim();
+      if (s.startsWith('|')) s = s.slice(1);
+      if (s.endsWith('|')) s = s.slice(0, -1);
+      return s.split('|').map((c) => c.trim());
+    };
+
+    while (i < lines.length) {
+      const line = lines[i];
+
+      // Blank lines
+      if (!line.trim()) { i++; continue; }
+
+      // Fenced code blocks (``` or ~~~)
+      const fence = line.match(/^(\s*)(`{3,}|~{3,})\s*([^\s`]*).*$/);
+      if (fence) {
+        const marker = fence[2][0];
+        const minLen = fence[2].length;
+        const lang = fence[3] || '';
+        const codeLines = [];
+        i++;
+        while (i < lines.length) {
+          const closeRe = new RegExp(`^\\s*${marker}{${minLen},}\\s*$`);
+          if (closeRe.test(lines[i])) { i++; break; }
+          codeLines.push(lines[i]);
+          i++;
+        }
+        const rawCode = codeLines.join('\n');
+        const highlighted = highlightCode(rawCode, lang);
+        const encoded = encodeURIComponent(rawCode);
+        out.push(
+          `<div class="code-wrap">` +
+          `<div class="code-head"><span class="code-lang">${escHtml(lang || 'code')}</span>` +
+          `<button class="code-copy" data-copy="${encoded}">复制</button></div>` +
+          `<pre><code>${highlighted}</code></pre></div>`
+        );
+        continue;
+      }
+
+      // Headings
+      const hm = line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);
+      if (hm) {
+        const level = hm[1].length;
+        const rawText = hm[2].trim();
+        const id = `h-${headings.length}-${rawText.toLowerCase().replace(/[^\w\u4e00-\u9fff]+/g, '-').replace(/^-|-$/g, '')}`;
+        headings.push({ level, id, text: rawText.replace(/[*_`~]/g, '') });
+        out.push(`<h${level} id="${id}">${renderInline(rawText)}</h${level}>`);
+        i++;
+        continue;
+      }
+
+      // Horizontal rule
+      if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+        out.push('<hr />');
+        i++;
+        continue;
+      }
+
+      // Blockquote / Obsidian Callout
+      if (/^\s*>\s?/.test(line)) {
+        const qLines = [];
+        while (i < lines.length && (/^\s*>\s?/.test(lines[i]) || (lines[i].trim() && qLines.length && !/^(#{1,6}\s|```|~~~|\s*[-*+]\s|\s*\d+\.\s)/.test(lines[i])))) {
+          if (/^\s*>\s?/.test(lines[i])) {
+            qLines.push(lines[i].replace(/^\s*>\s?/, ''));
+            i++;
+          } else {
+            break;
+          }
+        }
+        const first = qLines[0] || '';
+        const co = first.match(/^\[!([A-Za-z]+)\]([+-])?(?:\s+(.*))?$/);
+        if (co) {
+          const kind = co[1].toLowerCase();
+          const title = (co[3] || co[1]).trim();
+          const bodyMd = qLines.slice(1).join('\n');
+          const bodyHtml = bodyMd.trim() ? renderMarkdown(bodyMd).html : '';
+          const icon = CALLOUT_ICONS[kind] || CALLOUT_ICONS.note;
+          out.push(
+            `<div class="callout" data-callout="${escHtml(kind)}">` +
+            `<div class="callout-title">${icon}<span>${renderInline(title)}</span></div>` +
+            (bodyHtml ? `<div class="callout-body">${bodyHtml}</div>` : '') +
+            `</div>`
+          );
+        } else {
+          const inner = renderMarkdown(qLines.join('\n')).html;
+          out.push(`<blockquote>${inner}</blockquote>`);
+        }
+        continue;
+      }
+
+      // GFM Table
+      if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        const headerCells = splitRow(line);
+        const sepCells = splitRow(lines[i + 1]);
+        const aligns = sepCells.map((c) => {
+          if (c.startsWith(':') && c.endsWith(':')) return 'center';
+          if (c.endsWith(':')) return 'right';
+          return 'left';
+        });
+        i += 2;
+        const bodyRows = [];
+        while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+          bodyRows.push(splitRow(lines[i]));
+          i++;
+        }
+        let tbl = '<div class="table-wrap"><table><thead><tr>';
+        headerCells.forEach((cell, idx) => {
+          tbl += `<th style="text-align:${aligns[idx] || 'left'}">${renderInline(cell)}</th>`;
+        });
+        tbl += '</tr></thead><tbody>';
+        bodyRows.forEach((row) => {
+          tbl += '<tr>';
+          for (let c = 0; c < headerCells.length; c++) {
+            tbl += `<td style="text-align:${aligns[c] || 'left'}">${renderInline(row[c] || '')}</td>`;
+          }
+          tbl += '</tr>';
+        });
+        tbl += '</tbody></table></div>';
+        out.push(tbl);
+        continue;
+      }
+
+      // Unordered / Task / Ordered Lists
+      const listStart = line.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+      if (listStart) {
+        const ordered = /\d+\./.test(listStart[2]);
+        const items = [];
+        let hasTask = false;
+        while (i < lines.length) {
+          const lm = lines[i].match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+          if (!lm) break;
+          const isOrd = /\d+\./.test(lm[2]);
+          if (isOrd !== ordered && lm[1].length === listStart[1].length) break;
+          let text = lm[3];
+          i++;
+          // Continuation indented lines
+          while (i < lines.length && lines[i].trim() && /^\s{2,}/.test(lines[i]) && !/^(\s*)([-*+]|\d+\.)\s+/.test(lines[i])) {
+            text += ' ' + lines[i].trim();
+            i++;
+          }
+          const task = text.match(/^\[([ xX])\]\s+(.*)$/);
+          if (task) {
+            hasTask = true;
+            const checked = task[1].toLowerCase() === 'x';
+            items.push(
+              `<li class="task-item">` +
+              `<span class="task-box ${checked ? 'checked' : ''}">${checked ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}</span>` +
+              `<span class="${checked ? 'task-done-text' : ''}">${renderInline(task[2])}</span></li>`
+            );
+          } else {
+            items.push(`<li>${renderInline(text)}</li>`);
+          }
+        }
+        const tag = ordered ? 'ol' : 'ul';
+        const cls = hasTask ? ' class="contains-task-list"' : '';
+        out.push(`<${tag}${cls}>${items.join('')}</${tag}>`);
+        continue;
+      }
+
+      // Standalone image figure
+      const figMatch = line.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)$/);
+      if (figMatch) {
+        const alt = figMatch[1];
+        const url = resolveLocalAsset(figMatch[2]);
+        out.push(
+          `<figure><img src="${escHtml(url)}" alt="${escHtml(alt)}" />` +
+          (alt ? `<figcaption>${escHtml(alt)}</figcaption>` : '') +
+          `</figure>`
+        );
+        i++;
+        continue;
+      }
+
+      // Paragraph
+      const pLines = [line];
+      i++;
+      while (i < lines.length) {
+        const next = lines[i];
+        if (!next.trim()) break;
+        if (/^(#{1,6}\s|```|~~~|\s*>\s?|\s*[-*+]\s|\s*\d+\.\s|\s*([-*_])(?:\s*\1){2,}\s*$)/.test(next)) break;
+        if (next.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) break;
+        pLines.push(next);
+        i++;
+      }
+      out.push(`<p>${renderInline(pLines.join('<br />').replace(/<br \/>/g, '\n')).replace(/\n/g, '<br />')}</p>`);
+    }
+
+    return { html: out.join('\n'), headings };
+  }
+
+  function renderFrontmatter(pairs) {
+    if (!pairs || !pairs.length) {
+      els.fmSlot.innerHTML = '';
+      return;
+    }
+    let rows = '';
+    for (const { key, values } of pairs) {
+      const valHtml = values.length > 1 || key === 'tags'
+        ? values.map((v) => `<span class="fm-pill">${escHtml(v)}</span>`).join('')
+        : escHtml(values[0] || '');
+      rows += `<div class="fm-key">${escHtml(key)}</div><div class="fm-val">${valHtml}</div>`;
+    }
+    els.fmSlot.innerHTML = `<details class="fm-card" open><summary>文档属性</summary><div class="fm-grid">${rows}</div></details>`;
+  }
+
+  function renderBreadcrumb(payload) {
+    if (payload.path) {
+      const root = (payload.rootDir || '').replace(/\/$/, '');
+      let rel = payload.path;
+      if (root && rel.startsWith(root + '/')) {
+        rel = rel.slice(root.length + 1);
+      }
+      const parts = rel.split('/');
+      const file = parts.pop() || payload.title || 'Markdown';
+      const dir = parts.length ? parts.join(' / ') + ' / ' : '';
+      els.breadcrumb.innerHTML =
+        (dir ? `<span class="crumb-dir">${escHtml(dir)}</span>` : '') +
+        `<span class="crumb-file">${escHtml(file)}</span>`;
+    } else {
+      els.breadcrumb.innerHTML = `<span class="crumb-file">${escHtml(payload.title || '任务预览')}</span>`;
+    }
+  }
+
+  function renderFileList() {
+    const q = els.fileFilter.value.trim().toLowerCase();
+    const filtered = q
+      ? state.files.filter((f) => f.rel.toLowerCase().includes(q))
+      : state.files;
+    els.fileCount.textContent = String(filtered.length);
+    if (!filtered.length) {
+      els.fileList.innerHTML = `<div style="padding:18px 10px;font-size:12px;color:var(--text-muted);text-align:center;">暂无匹配的 .md 文件</div>`;
+      return;
+    }
+    els.fileList.innerHTML = filtered.map((f) => {
+      const parts = f.rel.split('/');
+      const name = parts.pop();
+      const dir = parts.join('/');
+      const active = f.abs === state.currentPath ? ' active' : '';
+      return `<div class="file-item${active}" data-abs="${escHtml(f.abs)}">` +
+        `<div class="file-item-name">${escHtml(name)}</div>` +
+        (dir ? `<div class="file-item-dir">${escHtml(dir)}</div>` : '') +
+        `</div>`;
+    }).join('');
+  }
+
+  els.fileFilter.addEventListener('input', () => renderFileList());
+  els.fileList.addEventListener('click', (e) => {
+    const item = e.target.closest('.file-item');
+    if (!item) return;
+    const abs = item.dataset.abs;
+    if (abs) postNative({ type: 'openFile', path: abs, rootDir: state.rootDir });
+  });
+
+  function renderToc(headings) {
+    state.tocHeadings = headings;
+    if (headings.length < 2) {
+      els.tocList.innerHTML = '';
+      syncSidebars();
+      return;
+    }
+    const minLevel = Math.min(...headings.map((h) => h.level));
+    const items = headings.map((h) => {
+      const depth = Math.min(4, h.level - minLevel + 1);
+      return `<a class="toc-item toc-lvl-${depth}" data-toc-id="${escHtml(h.id)}" title="${escHtml(h.text)}">${escHtml(h.text)}</a>`;
+    }).join('');
+    els.tocList.innerHTML = `<div class="toc-heading-label">目录大纲</div>${items}`;
+    syncSidebars();
+    updateTocActive();
+  }
+
+  els.tocList.addEventListener('click', (e) => {
+    const item = e.target.closest('.toc-item');
+    if (!item) return;
+    const target = document.getElementById(item.dataset.tocId);
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  function updateTocActive() {
+    if (!state.tocHeadings.length) return;
+    const scrollTop = els.mainScroll.scrollTop;
+    let activeId = state.tocHeadings[0].id;
+    for (const h of state.tocHeadings) {
+      const el = document.getElementById(h.id);
+      if (el && el.offsetTop - 70 <= scrollTop) {
+        activeId = h.id;
+      } else {
+        break;
+      }
+    }
+    els.tocList.querySelectorAll('.toc-item').forEach((el) => {
+      el.classList.toggle('active', el.dataset.tocId === activeId);
+    });
+  }
+  els.mainScroll.addEventListener('scroll', () => updateTocActive(), { passive: true });
+
+  // Content click delegation (copy code, links, wikilinks, image lightbox)
+  els.content.addEventListener('click', (e) => {
+    const copyBtn = e.target.closest('.code-copy');
+    if (copyBtn) {
+      const raw = decodeURIComponent(copyBtn.dataset.copy || '');
+      postNative({ type: 'copy', text: raw });
+      copyBtn.textContent = '已复制';
+      copyBtn.classList.add('copied');
+      setTimeout(() => {
+        copyBtn.textContent = '复制';
+        copyBtn.classList.remove('copied');
+      }, 1400);
+      return;
+    }
+
+    const img = e.target.closest('img');
+    if (img) {
+      els.lightboxImg.src = img.src;
+      els.lightbox.classList.add('open');
+      return;
+    }
+
+    const link = e.target.closest('a');
+    if (link) {
+      e.preventDefault();
+      if (link.dataset.wikilink) {
+        postNative({ type: 'openWikilink', target: link.dataset.wikilink, currentDir: state.currentDir, rootDir: state.rootDir });
+        return;
+      }
+      const href = link.dataset.href || link.getAttribute('href') || '';
+      if (!href) return;
+      if (href.startsWith('#')) {
+        const slug = href.slice(1).toLowerCase();
+        const found = state.tocHeadings.find((h) => h.id.endsWith(slug) || h.text.toLowerCase().includes(slug));
+        if (found) document.getElementById(found.id)?.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      if (/^https?:\/\//i.test(href)) {
+        postNative({ type: 'openExternal', url: href });
+        return;
+      }
+      postNative({ type: 'openLink', href, currentDir: state.currentDir, rootDir: state.rootDir });
+    }
+  });
+
+  els.lightbox.addEventListener('click', () => els.lightbox.classList.remove('open'));
+
+  // History navigation
+  function pushHistory(payload) {
+    const key = payload.path || ('inline:' + (payload.title || ''));
+    const cur = state.history[state.historyIdx];
+    if (cur && cur.key === key) {
+      state.history[state.historyIdx] = { key, payload };
+    } else {
+      state.history = state.history.slice(0, state.historyIdx + 1);
+      state.history.push({ key, payload });
+      state.historyIdx = state.history.length - 1;
+    }
+    els.btnBack.disabled = state.historyIdx <= 0;
+    els.btnFwd.disabled = state.historyIdx >= state.history.length - 1;
+  }
+
+  function goHistory(delta) {
+    const nextIdx = state.historyIdx + delta;
+    if (nextIdx < 0 || nextIdx >= state.history.length) return;
+    state.historyIdx = nextIdx;
+    const item = state.history[nextIdx];
+    els.btnBack.disabled = state.historyIdx <= 0;
+    els.btnFwd.disabled = state.historyIdx >= state.history.length - 1;
+    if (item.payload.path) {
+      postNative({ type: 'openFile', path: item.payload.path, rootDir: item.payload.rootDir || state.rootDir, fromHistory: true });
+    } else {
+      window.loomLoadDocument(item.payload, { fromHistory: true });
+    }
+  }
+
+  // In-page Find
+  function clearFindHighlights() {
+    els.content.querySelectorAll('mark.find-hit[data-search="1"]').forEach((m) => {
+      m.replaceWith(document.createTextNode(m.textContent || ''));
+    });
+    els.content.normalize();
+    state.findHits = [];
+    state.findIdx = -1;
+    els.findCount.textContent = '';
+  }
+
+  function runFind(query) {
+    clearFindHighlights();
+    const q = query.trim();
+    if (!q) return;
+    const lowerQ = q.toLowerCase();
+    const walker = document.createTreeWalker(els.content, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.parentElement && node.parentElement.closest('script, style')) continue;
+      if (node.nodeValue && node.nodeValue.toLowerCase().includes(lowerQ)) {
+        nodes.push(node);
+      }
+    }
+    const hits = [];
+    for (const textNode of nodes) {
+      const val = textNode.nodeValue;
+      const lower = val.toLowerCase();
+      const frag = document.createDocumentFragment();
+      let pos = 0;
+      let idx;
+      while ((idx = lower.indexOf(lowerQ, pos)) !== -1) {
+        if (idx > pos) frag.appendChild(document.createTextNode(val.slice(pos, idx)));
+        const mark = document.createElement('mark');
+        mark.className = 'find-hit';
+        mark.dataset.search = '1';
+        mark.textContent = val.slice(idx, idx + q.length);
+        frag.appendChild(mark);
+        hits.push(mark);
+        pos = idx + q.length;
+      }
+      if (pos < val.length) frag.appendChild(document.createTextNode(val.slice(pos)));
+      textNode.parentNode.replaceChild(frag, textNode);
+    }
+    state.findHits = hits;
+    if (hits.length) {
+      jumpFind(0);
+    } else {
+      els.findCount.textContent = '0 / 0';
+    }
+  }
+
+  function jumpFind(idx) {
+    if (!state.findHits.length) return;
+    state.findHits.forEach((h) => h.classList.remove('current'));
+    state.findIdx = ((idx % state.findHits.length) + state.findHits.length) % state.findHits.length;
+    const cur = state.findHits[state.findIdx];
+    cur.classList.add('current');
+    cur.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    els.findCount.textContent = `${state.findIdx + 1} / ${state.findHits.length}`;
+  }
+
+  function openFind() {
+    els.findBar.classList.add('open');
+    els.findInput.focus();
+    els.findInput.select();
+  }
+  function closeFind() {
+    els.findBar.classList.remove('open');
+    clearFindHighlights();
+  }
+
+  els.findInput.addEventListener('input', () => runFind(els.findInput.value));
+  els.findInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      jumpFind(state.findIdx + (e.shiftKey ? -1 : 1));
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closeFind();
+    }
+  });
+  els.findPrev.addEventListener('click', () => jumpFind(state.findIdx - 1));
+  els.findNext.addEventListener('click', () => jumpFind(state.findIdx + 1));
+  els.findClose.addEventListener('click', () => closeFind());
+
+  // Global keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    const meta = e.metaKey || e.ctrlKey;
+    const inInput = document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (els.lightbox.classList.contains('open')) {
+        els.lightbox.classList.remove('open');
+      } else if (els.findBar.classList.contains('open')) {
+        closeFind();
+      } else if (inInput) {
+        document.activeElement.blur();
+      } else {
+        postNative({ type: 'hideWindow' });
+      }
+      return;
+    }
+
+    if (meta && e.key.toLowerCase() === 'w') {
+      e.preventDefault();
+      postNative({ type: 'hideWindow' });
+      return;
+    }
+    if (meta && e.key.toLowerCase() === 'q') {
+      e.preventDefault();
+      postNative({ type: 'quitApp' });
+      return;
+    }
+    if (meta && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      openFind();
+      return;
+    }
+    if (meta && e.key === '\\') {
+      e.preventDefault();
+      els.btnLeft.click();
+      return;
+    }
+    if (meta && e.shiftKey && e.key.toLowerCase() === 'o') {
+      e.preventDefault();
+      els.btnRight.click();
+      return;
+    }
+    if (meta && e.shiftKey && e.key.toLowerCase() === 'd') {
+      e.preventDefault();
+      applyTheme(state.theme === 'warm' ? 'dark' : 'warm');
+      return;
+    }
+    if (meta && (e.key === '=' || e.key === '+')) {
+      e.preventDefault();
+      applyFontSize(state.fontSize + 1);
+      return;
+    }
+    if (meta && e.key === '-') {
+      e.preventDefault();
+      applyFontSize(state.fontSize - 1);
+      return;
+    }
+    if (meta && e.key === '0') {
+      e.preventDefault();
+      applyFontSize(16);
+      return;
+    }
+    if (meta && e.key === '[') {
+      e.preventDefault();
+      goHistory(-1);
+      return;
+    }
+    if (meta && e.key === ']') {
+      e.preventDefault();
+      goHistory(1);
+      return;
+    }
+
+    if (inInput || meta || e.altKey) return;
+    if (e.key === 'j') {
+      els.mainScroll.scrollBy({ top: 72, behavior: 'auto' });
+    } else if (e.key === 'k') {
+      els.mainScroll.scrollBy({ top: -72, behavior: 'auto' });
+    } else if (e.key === 'g') {
+      els.mainScroll.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (e.key === 'G') {
+      els.mainScroll.scrollTo({ top: els.mainScroll.scrollHeight, behavior: 'smooth' });
+    }
+  });
+
+  // Main entry called by Swift host
+  window.loomLoadDocument = function(payload, opts = {}) {
+    const keepScroll = Boolean(opts.preserveScroll);
+    const prevScroll = els.mainScroll.scrollTop;
+
+    state.currentPath = payload.path || '';
+    state.currentDir = payload.currentDir || '';
+    if (payload.rootDir) state.rootDir = payload.rootDir;
+    if (Array.isArray(payload.files)) {
+      state.files = payload.files;
+      const rootLabel = (state.rootDir || '').split('/').filter(Boolean).pop() || '文档列表';
+      els.workspaceName.textContent = rootLabel;
+    }
+
+    renderBreadcrumb(payload);
+    renderFileList();
+
+    const raw = payload.markdown || '';
+    const { frontmatter, body } = splitFrontmatter(raw);
+    renderFrontmatter(frontmatter);
+
+    const { html, headings } = renderMarkdown(body);
+    els.content.innerHTML = html || '<div class="empty-state">（空文档）</div>';
+
+    // Show clean document header unless body already starts with H1
+    const startsWithH1 = /^\s*#\s+/.test(body);
+    if (!startsWithH1 && (payload.title || payload.subtitle)) {
+      els.docHeader.style.display = 'block';
+      els.docTitle.textContent = payload.title || 'Markdown';
+      els.docMeta.innerHTML = payload.subtitle
+        ? `<span class="doc-badge">${escHtml(payload.subtitle)}</span>`
+        : '';
+    } else {
+      els.docHeader.style.display = 'none';
+    }
+
+    // Word / char count
+    const chars = body.replace(/\s+/g, '').length;
+    const mins = Math.max(1, Math.round(chars / 420));
+    els.statsPill.textContent = `${chars.toLocaleString()} 字 · ${mins} 分钟`;
+
+    renderToc(headings);
+
+    if (!opts.fromHistory && !keepScroll) {
+      pushHistory(payload);
+    }
+
+    if (keepScroll) {
+      els.mainScroll.scrollTop = prevScroll;
+      showToast('文档已自动刷新');
+    } else {
+      els.mainScroll.scrollTop = 0;
+    }
+  };
+
+  window.loomShowToast = showToast;
+
+  // Initialize persisted preferences
+  applyTheme(state.theme);
+  applyFont(state.font);
+  applyFontSize(state.fontSize);
+  syncSidebars();
+  postNative({ type: 'ready' });
+})();
+</script>
+</body>
+</html>
