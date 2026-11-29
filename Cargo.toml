@@ -1,7 +1,7 @@
 # Modified by Loom (derived from herdrdev/herdr, Apache-2.0).
 [package]
 name = "herdr"
-version = "0.9.5"
+version = "0.0.1"
 edition = "2021"
 build = "build.rs"
 description = "Loom — terminal workspace manager for AI coding agents with multi-agent mailbox and native Markdown reader (derived from Herdr)"
